@@ -128,7 +128,7 @@ All four readers take the same selection, do the same work per event, and hand t
 flowchart LR
     sel[/"selection.json"/]
 
-    subgraph R ["RDataFrame: 28 MB per file; 11.6 s for 4 files"]
+    subgraph R ["RDataFrame: 28 MB per file<br/>4 files: 16.7 s on 8 threads"]
         direction TB
         r1["RDataFrame('events', urls)<br/>all files, N threads"]
         r2["columns by name<br/>MCParticles.momentum.x ...<br/>only the pages used are read"]
@@ -137,7 +137,7 @@ flowchart LR
         r1 --> r2 --> r3 --> r4
     end
 
-    subgraph U ["uproot + awkward: 25 MB per file; 3.5 s"]
+    subgraph U ["uproot + awkward: 25 MB per file<br/>4 files: 8.2 s in 4 processes"]
         direction TB
         u1["uproot.open(url)['events']<br/>one file per process, no ROOT"]
         u2["events['MCParticles.momentum'].array()<br/>one field at a time, zipped into records"]
@@ -146,7 +146,7 @@ flowchart LR
         u1 --> u2 --> u3 --> u4
     end
 
-    subgraph P ["podio: 256 MB per file; 57 s"]
+    subgraph P ["podio: 256 MB per file<br/>4 files: 41 s in 4 processes"]
         direction TB
         p1["RNTupleReader(url).get('events', collections)<br/>one file per process<br/>the whole event is read; named ones are built"]
         p2["frame.get('MCParticles')<br/>typed EDM objects"]
@@ -155,7 +155,7 @@ flowchart LR
         p1 --> p2 --> p3 --> p4
     end
 
-    subgraph H ["RDataFrame on podio: 456 MB per file; 67 s, one thread"]
+    subgraph H ["RDataFrame on podio: 456 MB per file<br/>4 files: 74 s on 1 thread"]
         direction TB
         h1["podio::CreateDataFrame(urls, collections)<br/>podio's reader: the whole event is read,<br/>plus about 200 MB at setup"]
         h2["columns are whole collections<br/>edm4hep::MCParticleCollection"]
@@ -179,13 +179,14 @@ flowchart LR
 | Histograms filled by | RDataFrame (`Histo1D`), read out through UHI | numpy | numpy | RDataFrame (`Histo1D`), read out through UHI |
 | Parallel | threads (`--threads`) | processes, one file each (`-j`) | processes, one file each (`-j`) | one thread; 4 threads hung in testing |
 | Relations (`particles_begin`, associations) | by hand, through index columns | by hand, through index columns | followed by the EDM accessors | followed by the EDM accessors |
-| 4 files, 4,000 events | 11.6 s, 8 threads | 3.5 s, 4 processes | 57 s, 4 processes | 67 s, 1 thread |
+| 4 files, 4,000 events, whole run | 16.7 s, 8 threads | 8.2 s, 4 processes | 41 s, 4 processes | 74 s, 1 thread |
+| the same, after start-up | 12.6 s | 3.4 s | 40 s | 67 s |
 
-These numbers are from the `examples/` run (`exclusive-Upsilon1S`, 4 files, read over the door). All four readers gave the same counts and histograms. The next section explains the times.
+These numbers are from the `examples/` run (`exclusive-Upsilon1S`, 4 files, read over the door). All four readers gave the same counts and histograms. Each result file records two times: `seconds_total` is the whole run from process start, and `seconds` is the time after imports and start-up (loading ROOT, compiling the C++ helpers). The diagrams quote the whole run. The times vary from run to run with load on the door: the podio reader took 41 s here and 57 s in an earlier run. The next section explains the times.
 
 ## Where the time goes
 
-Each reader was profiled on one file (1,000 events) on one core. The bytes read are the process's `rchar` while reading.
+Each reader was profiled on one file (1,000 events) on one core, with no parallel work. The times are for the whole run, start-up included, so they are not the 4-file times above split four ways. The bytes read are the process's `rchar` while reading.
 
 | Reader | Bytes read | Startup | Read, decode, compute | Total |
 |---|---|---|---|---|
@@ -197,7 +198,7 @@ Each reader was profiled on one file (1,000 events) on one core. The bytes read 
 A file is 262 MB compressed. `MCParticles` alone is 83 MB of it, since it holds every Geant4 secondary. The columns this analysis uses come to about 25 MB. The file is split into 3 clusters, the unit RNTuple reads and parallelises over.
 
 - **Bytes decide most of it.** The two column-level readers, uproot (one field at a time) and RDataFrame (columns by name), fetch only the pages they use. The two podio readers fetch the whole event, even when given a collection list: podio 1.9 builds the full RNTuple entry. RDataFrame on podio also reads about 200 MB while it sets up, so it reads more than the file holds.
-- **Startup matters for short runs.** RDataFrame spends about 10 s before the first event. This time loads ROOT, compiles the `Define` strings and helpers, and reads metadata. It is paid once per run, which is why 4 files took 11.6 s on 8 threads: one file per thread, plus the startup. More threads do not help on one file, because it holds only 3 clusters.
+- **Startup matters for short runs.** RDataFrame spends about 10 s before the first event. This time loads ROOT, compiles the `Define` strings and helpers, and reads metadata. It is paid once per run, which is why 4 files took 16.7 s on 8 threads: one file per thread, plus the startup. More threads do not help on one file, because it holds only 3 clusters.
 - **How a reader asks for data matters as much as which reader it is.** uproot with `arrays(filter_name='MCParticles.*')` read and decoded both whole collections (83 MB, 159 MB unpacked). That took about 70 s per file, almost all of it CPU decoding in Python. Reading each needed field with `events['MCParticles.momentum'].array()` took 2.6 s. Likewise, podio without a collection list builds every collection of the event (43 s per file). With the list it takes 28 s, though it reads the same bytes.
 - **Python loops over particles are slow.** The podio reader makes a call from Python into C++ for each accessor of each particle. RDataFrame on podio runs the same loop in C++, but loses that advantage by reading more.
 

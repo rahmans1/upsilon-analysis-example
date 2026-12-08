@@ -5,6 +5,7 @@ same per-event numbers; so the three can be compared number for number.
 """
 import datetime as dt
 import json
+import os
 import time
 
 import numpy as np
@@ -14,6 +15,16 @@ MASS_EDGES = np.linspace(6.0, 12.0, 241)   # 25 MeV
 NTRK_EDGES = np.arange(-0.5, 10.0, 1.0)
 ELECTRON_MASS = 0.000511
 PDG_MASS = {'1S': 9.4603, '2S': 10.0233, '3S': 10.3552}
+
+
+def process_seconds():
+    """Wall time since this process started, imports and start-up included (Linux /proc)."""
+    try:
+        start_ticks = int(open('/proc/self/stat').read().rsplit(')', 1)[1].split()[19])
+        boot = next(int(l.split()[1]) for l in open('/proc/stat') if l.startswith('btime'))
+        return time.time() - (boot + start_ticks / os.sysconf('SC_CLK_TCK'))
+    except (OSError, ValueError, IndexError, StopIteration):
+        return None
 
 
 def load_selection(path):
@@ -80,7 +91,8 @@ def write_result(path, reader, tally, sel, selection_path, urls, started, versio
         'sample': sel['sample'], 'selection': selection_path, 'base': sel['base'],
         'files_read': len(urls), 'files_in_sample': sel['files_in_sample'], 'files': urls,
         'made': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
-        'seconds': round(time.time() - started, 1),
+        'seconds': round(time.time() - started, 1),               # after imports and start-up
+        'seconds_total': round(process_seconds() or -1, 1),        # whole run, from process start
         'state': state, 'pdg_mass': PDG_MASS.get(state), 'window': WINDOW,
         'events': tally.events, 'events_with_truth_pair': tally.true_pairs,
         'events_with_reco_pair': tally.reco_pairs, 'events_in_window': tally.in_window,
@@ -90,7 +102,8 @@ def write_result(path, reader, tally, sel, selection_path, urls, started, versio
     }
     out.update(extra or {})
     json.dump(out, open(path, 'w'), indent=1)
-    print(f'[{reader}] {out["events"]} events from {len(urls)} files in {out["seconds"]} s; '
+    print(f'[{reader}] {out["events"]} events from {len(urls)} files in {out["seconds_total"]} s '
+          f'({out["seconds"]} s after start-up); '
           f'{out["events_with_reco_pair"]} with a reco pair, {out["events_in_window"]} in {WINDOW} GeV')
     print(f'wrote {path}')
     return out

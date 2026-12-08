@@ -5,8 +5,9 @@
 
 The readers are fed the same selection and do the same per-event work, so the
 counts and histograms are expected to be equal. A one-bin migration can occur
-where a mass lands within float rounding of a bin edge. The time column shows
-what each reader costs.
+where a mass lands within float rounding of a bin edge. Two times are shown:
+the whole run from process start, and the part after imports and start-up
+(loading ROOT, compiling the C++ helpers).
 """
 import json
 import sys
@@ -19,7 +20,8 @@ if len(rs) < 2:
 if len({(r['sample'], tuple(r['files'])) for r in rs}) != 1:
     sys.exit('the results were not made from the same files')
 
-rows = [('seconds', lambda r: r['seconds']), ('events', lambda r: r['events']),
+rows = [('seconds, whole run', lambda r: r.get('seconds_total', '-')),
+        ('seconds, after start-up', lambda r: r['seconds']), ('events', lambda r: r['events']),
         ('with truth pair', lambda r: r['events_with_truth_pair']),
         ('with reco pair', lambda r: r['events_with_reco_pair']),
         ('reco mass in window', lambda r: r['events_in_window']),

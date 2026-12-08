@@ -1,6 +1,6 @@
 # exclusive-Upsilon1S: dilepton mass check
 
-Read 4 of the sample's 1000 files (4000 events) in 11.6 s with the rdataframe reader (ROOT 6.40.04, numpy 2.2.6), on 2026-12-08T17:44:12+00:00.
+Read 4 of the sample's 1000 files (4000 events) in 16.7 s (whole run; 12.6 s after start-up) with the rdataframe reader (ROOT 6.40.04, numpy 2.2.6), on 2026-12-08T18:27:15+00:00.
 
 | Quantity | Value |
 |---|---|

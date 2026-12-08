@@ -64,7 +64,7 @@ def main():
     lines = [
         f'# {r["sample"]}: dilepton mass check', '',
         f'Read {r["files_read"]} of the sample\'s {r["files_in_sample"]} files '
-        f'({n} events) in {r["seconds"]} s with the {r["reader"]} reader '
+        f'({n} events) in {r.get("seconds_total", r["seconds"])} s (whole run; {r["seconds"]} s after start-up) with the {r["reader"]} reader '
         f'({", ".join(f"{k} {v}" for k, v in r["versions"].items())}), on {r["made"]}.', '',
         '| Quantity | Value |', '|---|---|',
         f'| Events read | {n} |',
