@@ -90,15 +90,27 @@ flowchart TB
 
     mc --> lep["final-state e or mu<br/>generatorStatus == 1"]
     lep --> lt["highest-pT lepton of each charge"]
-    lt --> mt["m_true: truth pair mass"]
+    lt --> mt["m_true: truth pair mass<br/>-1 if no pair"]
 
     trk --> tt["highest-pT track of each charge,<br/>given the electron mass"]
-    tt --> mr["m_reco: reconstructed pair mass"]
+    tt --> mr["m_reco: reconstructed pair mass<br/>-1 if no pair"]
     trk --> nt["n_charged: number of tracks"]
 
-    mt & mr & nt --> tally["common.Tally<br/>counts and histograms"]
+    subgraph RDF ["RDataFrame readers"]
+        f["named Filters: truth lepton pair,<br/>reco track pair, reco mass in window"]
+        h["Count, Histo1D, Report<br/>filled by RDataFrame, read out with UHI"]
+        f --> h
+    end
+    subgraph NP ["uproot and podio readers"]
+        t["Tally.fill<br/>counts and histograms with numpy"]
+    end
+
+    mt & mr & nt --> f
+    mt & mr & nt --> t
+    h --> tally["common.Tally<br/>same bins either way"]
+    t --> tally
     tally --> fit["common.fit_peak<br/>Gaussian on the core of the m_reco peak"]
-    fit --> res[/"result.json"/]
+    fit --> res[/"result.json<br/>plus the cut-flow from the RDataFrame readers"/]
 ```
 
 Per event:
@@ -116,16 +128,16 @@ All four readers take the same selection, do the same work per event, and hand t
 flowchart LR
     sel[/"selection.json"/]
 
-    subgraph R ["RDataFrame: 11.6 s for 4 files"]
+    subgraph R ["RDataFrame: 28 MB per file; 11.6 s for 4 files"]
         direction TB
         r1["RDataFrame('events', urls)<br/>all files, N threads"]
-        r2["columns by name<br/>MCParticles.momentum.x ..."]
+        r2["columns by name<br/>MCParticles.momentum.x ...<br/>only the pages used are read"]
         r3["Define with ROOT::VecOps<br/>named Filters"]
         r4["lazy Count, Histo1D, Report<br/>one event loop, UHI values()"]
         r1 --> r2 --> r3 --> r4
     end
 
-    subgraph U ["uproot + awkward: 3.5 s"]
+    subgraph U ["uproot + awkward: 25 MB per file; 3.5 s"]
         direction TB
         u1["uproot.open(url)['events']<br/>one file per process, no ROOT"]
         u2["events['MCParticles.momentum'].array()<br/>one field at a time, zipped into records"]
@@ -134,18 +146,18 @@ flowchart LR
         u1 --> u2 --> u3 --> u4
     end
 
-    subgraph P ["podio: 57 s"]
+    subgraph P ["podio: 256 MB per file; 57 s"]
         direction TB
-        p1["RNTupleReader(url).get('events', collections)<br/>one file per process"]
+        p1["RNTupleReader(url).get('events', collections)<br/>one file per process<br/>the whole event is read; named ones are built"]
         p2["frame.get('MCParticles')<br/>typed EDM objects"]
         p3["Python loop over particles<br/>p.getPDG(), p.getMomentum()"]
         p4["lists: m_true, m_reco, ntrk"]
         p1 --> p2 --> p3 --> p4
     end
 
-    subgraph H ["RDataFrame on podio: 67 s, one thread"]
+    subgraph H ["RDataFrame on podio: 456 MB per file; 67 s, one thread"]
         direction TB
-        h1["podio::CreateDataFrame(urls, collections)<br/>podio's reader, named collections only"]
+        h1["podio::CreateDataFrame(urls, collections)<br/>podio's reader: the whole event is read,<br/>plus about 200 MB at setup"]
         h2["columns are whole collections<br/>edm4hep::MCParticleCollection"]
         h3["C++ functions, compiled at run time<br/>p.getPDG(), p.getMomentum()"]
         h4["lazy Count, Histo1D, Report<br/>one event loop, UHI values()"]
@@ -153,7 +165,8 @@ flowchart LR
     end
 
     sel --> r1 & u1 & p1 & h1
-    r4 & u4 & p4 & h4 --> tally["common.Tally and fit_peak"]
+    r4 & h4 -->|"filled histograms"| tally["common.Tally and fit_peak"]
+    u4 & p4 -->|"per-event values, Tally.fill"| tally
     tally --> res[/"result.json<br/>same format, same numbers"/]
 ```
 
