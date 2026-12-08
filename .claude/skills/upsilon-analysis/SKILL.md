@@ -40,7 +40,7 @@ The user asked for a reader (RDataFrame, uproot/awkward, podio, RDataFrame on po
 | `analyse_podio.py -j N` | EDM objects and relations as in EICrecon, in Python; a few files |
 | `analyse_podio_rdf.py` | EDM objects and relations in C++ under RDataFrame; one thread only (4 threads hung in testing) |
 
-Timing over the door, 4 files of 1,000 events, whole run: uproot 8 s (4 processes), RDataFrame 17 s (8 threads, about 10 s of it start-up), podio 41 s (4 processes), RDataFrame on podio 74 s (1 thread). These vary from run to run with load on the door. When quoting a time, say which of the result's two times it is: `seconds_total` covers the whole run, and `seconds` is the time after start-up. The two podio readers read whole events (about 256 MB per file, against 25 MB for the column readers), so avoid them for whole samples. The README's "Where the time goes" has the breakdown.
+Timing over the door, 4 files of 1,000 events, whole run: uproot 8 s (4 processes), RDataFrame 17 s (8 threads, about 10 s of it start-up), podio 41 s (4 processes), RDataFrame on podio 74 s (1 thread). These vary from run to run with load on the door. When quoting a time, say which of the result's two times it is: `seconds_total` covers the whole run, and `seconds` is the time after start-up. The two podio readers read whole events (about 258 MB per file, against 26–29 MB for the column readers), so avoid them for whole samples. `profile_readers.py --reader R` profiles one reader on a selection, on one core: start-up, time and bytes per file. The README's "Where the time goes" has the breakdown.
 
 ## Report
 

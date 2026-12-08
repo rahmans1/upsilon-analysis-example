@@ -1,0 +1,46 @@
+{
+ "reader": "podio",
+ "sample": "exclusive-Upsilon1S",
+ "files": 4,
+ "events": 4000,
+ "reco_pairs": 3702,
+ "phases": [
+  {
+   "phase": "start-up: imports",
+   "wall": 4.95,
+   "cpu": 4.26,
+   "MB": 9.0
+  },
+  {
+   "phase": "file 1",
+   "wall": 28.88,
+   "cpu": 27.39,
+   "MB": 257.7
+  },
+  {
+   "phase": "file 2",
+   "wall": 14.98,
+   "cpu": 14.14,
+   "MB": 259.4
+  },
+  {
+   "phase": "file 3",
+   "wall": 14.95,
+   "cpu": 14.24,
+   "MB": 263.6
+  },
+  {
+   "phase": "file 4",
+   "wall": 14.98,
+   "cpu": 14.33,
+   "MB": 256.4
+  }
+ ],
+ "start_s": 5.0,
+ "per_file_s": 18.4,
+ "per_file_cpu_s": 17.5,
+ "per_file_MB": 259.3,
+ "total_s": 78.7,
+ "made": "2026-12-08T18:37:43+00:00",
+ "start_MB": 9.0
+}

@@ -24,6 +24,18 @@ import common
 import rdf_common
 
 
+def frame(urls):
+    """The data frame over the files, with m_true, m_reco and ntrk defined. Nothing is read yet."""
+    mc, trk = 'MCParticles', 'ReconstructedChargedParticles'
+    return (ROOT.RDataFrame('events', urls)
+          .Define('lep', f'{mc}.generatorStatus == 1 && (abs({mc}.PDG) == 11 || abs({mc}.PDG) == 13)')
+          .Define('m_true', f'upsilon::pair_mass({mc}.momentum.x[lep], {mc}.momentum.y[lep], {mc}.momentum.z[lep],'
+                            f' -{mc}.PDG[lep], {mc}.mass[lep])')                 # e-/mu- have PDG > 0
+          .Define('m_reco', f'upsilon::pair_mass({trk}.momentum.x, {trk}.momentum.y, {trk}.momentum.z, {trk}.charge,'
+                            f' ROOT::RVecD({trk}.charge.size(), {common.ELECTRON_MASS}))')
+          .Define('ntrk', f'(int){trk}.charge.size()'))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--selection', required=True)
@@ -35,14 +47,7 @@ def main():
     if a.threads > 1:
         ROOT.EnableImplicitMT(a.threads)
 
-    mc, trk = 'MCParticles', 'ReconstructedChargedParticles'
-    df = (ROOT.RDataFrame('events', urls)
-          .Define('lep', f'{mc}.generatorStatus == 1 && (abs({mc}.PDG) == 11 || abs({mc}.PDG) == 13)')
-          .Define('m_true', f'upsilon::pair_mass({mc}.momentum.x[lep], {mc}.momentum.y[lep], {mc}.momentum.z[lep],'
-                            f' -{mc}.PDG[lep], {mc}.mass[lep])')                 # e-/mu- have PDG > 0
-          .Define('m_reco', f'upsilon::pair_mass({trk}.momentum.x, {trk}.momentum.y, {trk}.momentum.z, {trk}.charge,'
-                            f' ROOT::RVecD({trk}.charge.size(), {common.ELECTRON_MASS}))')
-          .Define('ntrk', f'(int){trk}.charge.size()'))
+    df = frame(urls)
     booked = rdf_common.book(df)                 # lazy: nothing has been read yet
     tally, cutflow = rdf_common.tally(booked)    # the one event loop
     common.write_result(a.out, 'rdataframe', tally, sel, a.selection, urls, started,

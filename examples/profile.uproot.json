@@ -1,0 +1,46 @@
+{
+ "reader": "uproot",
+ "sample": "exclusive-Upsilon1S",
+ "files": 4,
+ "events": 4000,
+ "reco_pairs": 3702,
+ "phases": [
+  {
+   "phase": "start-up: imports",
+   "wall": 7.83,
+   "cpu": 3.41,
+   "MB": 21.5
+  },
+  {
+   "phase": "file 1",
+   "wall": 2.97,
+   "cpu": 1.82,
+   "MB": 25.7
+  },
+  {
+   "phase": "file 2",
+   "wall": 3.21,
+   "cpu": 2.14,
+   "MB": 25.4
+  },
+  {
+   "phase": "file 3",
+   "wall": 3.12,
+   "cpu": 1.94,
+   "MB": 26.3
+  },
+  {
+   "phase": "file 4",
+   "wall": 2.92,
+   "cpu": 1.93,
+   "MB": 25.3
+  }
+ ],
+ "start_s": 7.8,
+ "per_file_s": 3.1,
+ "per_file_cpu_s": 2.0,
+ "per_file_MB": 25.7,
+ "total_s": 20.1,
+ "made": "2026-12-08T18:36:23+00:00",
+ "start_MB": 21.5
+}

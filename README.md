@@ -45,6 +45,7 @@ flowchart LR
 | Analyse | `scripts/analyse_rdf.py`, `analyse_uproot.py`, `analyse_podio.py` or `analyse_podio_rdf.py` | `selection.json` | `result.<reader>.json`: counts, peak fit, histograms, the files read |
 | Report | `scripts/report.py` | a result | `<sample>.<reader>.mass.png` and `<sample>.<reader>.report.md` |
 | Compare | `scripts/compare_results.py` | several results | a side-by-side table, and whether they agree |
+| Profile | `scripts/profile_readers.py` | a selection and one reader | start-up, time and bytes per file on one core |
 
 `lists/upsilon-1M.files.txt.gz` lists every file in the area, 17,999 in all, with sizes. The header records the time it was made. `find_files.py --from-list` selects from it without contacting the door, which is instant and works when the door is down. The trade-off is that it shows the area as it was when the list was made. To refresh it, run `find_files.py --write-list lists/upsilon-1M.files.txt.gz`. To read it by eye, run `zcat lists/upsilon-1M.files.txt.gz | grep Upsilon2S-hiacc`.
 
@@ -128,7 +129,7 @@ All four readers take the same selection, do the same work per event, and hand t
 flowchart LR
     sel[/"selection.json"/]
 
-    subgraph R ["RDataFrame: 28 MB per file<br/>4 files: 16.7 s on 8 threads"]
+    subgraph R ["RDataFrame: 29 MB per file<br/>4 files: 16.7 s on 8 threads"]
         direction TB
         r1["RDataFrame('events', urls)<br/>all files, N threads"]
         r2["columns by name<br/>MCParticles.momentum.x ...<br/>only the pages used are read"]
@@ -137,7 +138,7 @@ flowchart LR
         r1 --> r2 --> r3 --> r4
     end
 
-    subgraph U ["uproot + awkward: 25 MB per file<br/>4 files: 8.2 s in 4 processes"]
+    subgraph U ["uproot + awkward: 26 MB per file<br/>4 files: 8.2 s in 4 processes"]
         direction TB
         u1["uproot.open(url)['events']<br/>one file per process, no ROOT"]
         u2["events['MCParticles.momentum'].array()<br/>one field at a time, zipped into records"]
@@ -146,7 +147,7 @@ flowchart LR
         u1 --> u2 --> u3 --> u4
     end
 
-    subgraph P ["podio: 256 MB per file<br/>4 files: 41 s in 4 processes"]
+    subgraph P ["podio: 259 MB per file<br/>4 files: 41 s in 4 processes"]
         direction TB
         p1["RNTupleReader(url).get('events', collections)<br/>one file per process<br/>the whole event is read; named ones are built"]
         p2["frame.get('MCParticles')<br/>typed EDM objects"]
@@ -155,9 +156,9 @@ flowchart LR
         p1 --> p2 --> p3 --> p4
     end
 
-    subgraph H ["RDataFrame on podio: 456 MB per file<br/>4 files: 74 s on 1 thread"]
+    subgraph H ["RDataFrame on podio: 257 MB per file<br/>plus 209 MB once at set-up<br/>4 files: 74 s on 1 thread"]
         direction TB
-        h1["podio::CreateDataFrame(urls, collections)<br/>podio's reader: the whole event is read,<br/>plus about 200 MB at setup"]
+        h1["podio::CreateDataFrame(urls, collections)<br/>podio's reader: the whole event is read,<br/>plus about 209 MB once at set-up"]
         h2["columns are whole collections<br/>edm4hep::MCParticleCollection"]
         h3["C++ functions, compiled at run time<br/>p.getPDG(), p.getMomentum()"]
         h4["lazy Count, Histo1D, Report<br/>one event loop, UHI values()"]
@@ -186,25 +187,26 @@ These numbers are from the `examples/` run (`exclusive-Upsilon1S`, 4 files, read
 
 ## Where the time goes
 
-Each reader was profiled on one file (1,000 events) on one core, with no parallel work. The times are for the whole run, start-up included, so they are not the 4-file times above split four ways. The bytes read are the process's `rchar` while reading.
+`scripts/profile_readers.py` runs one reader's own code on one core, with no parallel work. It does the start-up once, then reads the files one after another. For each phase it records the wall time, the CPU time and the bytes read (the process's `rchar`). The numbers below come from the 4 example files (`examples/profile.*.json`).
 
-| Reader | Bytes read | Startup | Read, decode, compute | Total |
-|---|---|---|---|---|
-| uproot + awkward | 25 MB | 5 s (import) | 2.6 s | 7.6 s |
-| RDataFrame | 28 MB | 10 s (import, JIT of the C++, file metadata) | 5–8 s | 15–20 s |
-| podio | 256 MB | 7 s | 28 s | 35 s |
-| RDataFrame on podio | 456 MB | 15 s, of which 200 MB read | 28 s | 43 s |
+| Reader | Start-up, once | Each file, one core | Read per file | 4 files on one core | 4 files in parallel (above) |
+|---|---|---|---|---|---|
+| RDataFrame | 14 s | 1.6 s | 29 MB | 20 s | 16.7 s, 8 threads |
+| uproot + awkward | 8 s | 3.1 s | 26 MB | 20 s | 8.2 s, 4 processes |
+| podio | 5 s | 29 s for the first file, 15 s after | 259 MB | 79 s | 41 s, 4 processes |
+| RDataFrame on podio | 15 s, of which 209 MB read | 15 s | 257 MB | 77 s | 74 s, 1 thread |
+
+The run in parallel is the start-up plus the files shared among the workers. Each uproot or podio process pays its own first file.
 
 A file is 262 MB compressed. `MCParticles` alone is 83 MB of it, since it holds every Geant4 secondary. The columns this analysis uses come to about 25 MB. The file is split into 3 clusters, the unit RNTuple reads and parallelises over.
 
-- **Bytes decide most of it.** The two column-level readers, uproot (one field at a time) and RDataFrame (columns by name), fetch only the pages they use. The two podio readers fetch the whole event, even when given a collection list: podio 1.9 builds the full RNTuple entry. RDataFrame on podio also reads about 200 MB while it sets up, so it reads more than the file holds.
-- **Startup matters for short runs.** RDataFrame spends about 10 s before the first event. This time loads ROOT, compiles the `Define` strings and helpers, and reads metadata. It is paid once per run, which is why 4 files took 16.7 s on 8 threads: one file per thread, plus the startup. More threads do not help on one file, because it holds only 3 clusters.
-- **How a reader asks for data matters as much as which reader it is.** uproot with `arrays(filter_name='MCParticles.*')` read and decoded both whole collections (83 MB, 159 MB unpacked). That took about 70 s per file, almost all of it CPU decoding in Python. Reading each needed field with `events['MCParticles.momentum'].array()` took 2.6 s. Likewise, podio without a collection list builds every collection of the event (43 s per file). With the list it takes 28 s, though it reads the same bytes.
-- **Python loops over particles are slow.** The podio reader makes a call from Python into C++ for each accessor of each particle. RDataFrame on podio runs the same loop in C++, but loses that advantage by reading more.
+- **Bytes decide the time per file.** The column readers fetch only the pages they use: RDataFrame reads columns by name, uproot reads one field at a time. The two podio readers fetch the whole event, even when given a collection list, because podio 1.9 builds the full RNTuple entry. RDataFrame on podio also reads about 209 MB once while it sets up.
+- **For RDataFrame, start-up is most of a short run.** It spends 14 s before the first event: 6 s to load ROOT and compile the helpers, then 7.5 s to open the files and compile the `Define` strings. After that a file takes 1.6 s. Start-up is paid once per run, so on a whole sample it is negligible.
+- **The first file costs podio more.** Its first file took 29 s and the later ones 15 s. The extra time is probably the one-time set-up of the Python bindings for each data-model class; this was not checked. In parallel, every worker process pays it once.
+- **Python loops over particles are slow.** The podio reader calls from Python into C++ for every accessor of every particle. RDataFrame on podio runs the loop in C++, but that does not make it faster, since it reads the same whole events.
+- **How a reader asks for data matters as much as which reader it is.** An earlier uproot version asked for `arrays(filter_name='MCParticles.*')`. It read and decoded both whole collections (83 MB, 159 MB unpacked), which took about 70 s per file, almost all of it CPU spent decoding in Python. Reading each field with `events['MCParticles.momentum'].array()` takes 3 s. Likewise, podio without a collection list builds every collection of the event. With the list it reads the same bytes but takes about a third less time.
 
-For a whole sample (1,000 files), the column-level readers fetch about 25 GB from the door, the podio reader about 256 GB, and RDataFrame on podio about 456 GB.
-
-`examples/` holds the selection, the four results, their reports and plots, and nothing else.
+For a whole sample (1,000 files) on one core, these rates come to about 27 min and 29 GB for RDataFrame, and about 50 min and 26 GB for uproot. Either podio reader would take about 4 h and read about 258 GB. These are estimates from the rates above, not measured runs; the door's speed and load set the real numbers.
 
 ## As a Claude Code skill
 

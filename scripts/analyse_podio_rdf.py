@@ -80,6 +80,14 @@ def strings(xs):
     return v
 
 
+def frame(urls):
+    """The data frame over the files, with m_true, m_reco and ntrk defined. Nothing is read yet."""
+    return (ROOT.podio.CreateDataFrame(strings(urls), strings(COLLECTIONS))
+          .Define('m_true', 'upsilon::truth_pair_mass(MCParticles)')
+          .Define('m_reco', f'upsilon::reco_pair_mass(ReconstructedChargedParticles, {common.ELECTRON_MASS})')
+          .Define('ntrk', '(int)ReconstructedChargedParticles.size()'))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--selection', required=True)
@@ -91,10 +99,7 @@ def main():
     if a.threads > 1:
         ROOT.EnableImplicitMT(a.threads)
 
-    df = (ROOT.podio.CreateDataFrame(strings(urls), strings(COLLECTIONS))
-          .Define('m_true', 'upsilon::truth_pair_mass(MCParticles)')
-          .Define('m_reco', f'upsilon::reco_pair_mass(ReconstructedChargedParticles, {common.ELECTRON_MASS})')
-          .Define('ntrk', '(int)ReconstructedChargedParticles.size()'))
+    df = frame(urls)
     booked = rdf_common.book(df)                 # lazy: nothing has been read yet
     tally, cutflow = rdf_common.tally(booked)    # the one event loop
     import podio
