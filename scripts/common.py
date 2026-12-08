@@ -72,7 +72,7 @@ def fit_peak(counts):
             'sigma': float(abs(p[2])), 'sigma_err': float(err[2]), 'range': [float(lo), float(hi)]}
 
 
-def write_result(path, reader, tally, sel, selection_path, urls, started, versions):
+def write_result(path, reader, tally, sel, selection_path, urls, started, versions, extra=None):
     state = next((s for s in PDG_MASS if f'Upsilon{s}' in sel['sample']), None)
     hist = lambda k, e: {'lo': float(e[0]), 'hi': float(e[-1]), 'counts': tally.h[k].tolist()}
     out = {
@@ -88,6 +88,7 @@ def write_result(path, reader, tally, sel, selection_path, urls, started, versio
         'hist': {'m_true': hist('m_true', MASS_EDGES), 'm_reco': hist('m_reco', MASS_EDGES),
                  'n_charged': hist('n_charged', NTRK_EDGES)},
     }
+    out.update(extra or {})
     json.dump(out, open(path, 'w'), indent=1)
     print(f'[{reader}] {out["events"]} events from {len(urls)} files in {out["seconds"]} s; '
           f'{out["events_with_reco_pair"]} with a reco pair, {out["events_in_window"]} in {WINDOW} GeV')

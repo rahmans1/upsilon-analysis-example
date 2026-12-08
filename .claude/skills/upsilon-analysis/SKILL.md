@@ -40,7 +40,7 @@ The user asked for a reader (RDataFrame, uproot/awkward, podio, RDataFrame on po
 | `analyse_podio.py -j N` | EDM objects and relations as in EICrecon, in Python; a few files |
 | `analyse_podio_rdf.py` | EDM objects and relations in C++ under RDataFrame; one thread only (4 threads hung in testing) |
 
-Timing over the door, 4 files of 1,000 events: RDataFrame 9 s (8 threads), RDataFrame on podio 61 s (1 thread), podio 64 s (4 processes), uproot 94 s (4 processes). A whole sample is 1,000 files, so use RDataFrame there and try a few files first.
+Timing over the door, 4 files of 1,000 events: RDataFrame 12 s (8 threads), RDataFrame on podio 67 s (1 thread), podio 64 s (4 processes), uproot 94 s (4 processes). A whole sample is 1,000 files, so use RDataFrame there and try a few files first.
 
 ## Report
 

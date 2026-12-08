@@ -6,7 +6,9 @@
 collections, ``edm4hep::MCParticleCollection`` and so on, so the code in
 ``Define`` works with the EDM objects as EICrecon does (``p.getMomentum()``,
 relations included), while RDataFrame runs the event loop. The per-event code
-is C++ compiled at run time. Only the collections named are read.
+is C++ compiled at run time. Only the collections named are read. Booking
+and the event loop follow the same RDataFrame practice as ``analyse_rdf.py``
+(``rdf_common.py``).
 
 Compared with plain RDataFrame (``analyse_rdf.py``), which reads the flat
 columns, this builds every object of the collections it reads, so it is
@@ -29,6 +31,7 @@ import numpy as np
 import ROOT
 
 import common
+import rdf_common
 
 COLLECTIONS = ['MCParticles', 'ReconstructedChargedParticles']
 
@@ -37,47 +40,35 @@ for lib in ('libpodioDataSourceDict', 'libedm4hepDict', 'libedm4eicDict'):
         raise SystemExit(f'cannot load {lib}: run inside eic-shell')
 
 ROOT.gInterpreter.Declare(r'''
-#include <cmath>
 #include "podio/DataSource.h"
 #include "edm4hep/MCParticleCollection.h"
 #include "edm4eic/ReconstructedParticleCollection.h"
-
-// Mass of the highest-pT entry of each sign; -1 when a sign is missing.
-// sign(o) and mass(o) say how to read one object; everything else is the EDM's own accessors.
+namespace upsilon {
+// Collect px, py, pz, sign and mass of the objects with a non-zero sign, then reuse
+// upsilon::pair_mass (rdf_common.py). The objects are read with the EDM's own accessors.
 template <class C, class S, class M>
-double pair_mass(const C& coll, S sign, M mass) {
-  int ip = -1, in = -1; double bp = -1, bn = -1;
-  for (size_t i = 0; i < coll.size(); ++i) {
-    const auto o = coll[i];
+double collection_pair_mass(const C& coll, S sign, M mass) {
+  RVecD px, py, pz, q, m;
+  for (const auto& o : coll) {
     const double s = sign(o);
     if (s == 0) continue;
-    const double pt = std::hypot((double)o.getMomentum().x, (double)o.getMomentum().y);
-    if (s > 0 && pt > bp) { bp = pt; ip = i; }
-    if (s < 0 && pt > bn) { bn = pt; in = i; }
+    const auto p = o.getMomentum();
+    px.push_back(p.x); py.push_back(p.y); pz.push_back(p.z); q.push_back(s); m.push_back(mass(o));
   }
-  if (ip < 0 || in < 0) return -1;
-  double E = 0, x = 0, y = 0, z = 0;
-  for (int i : {ip, in}) {
-    const auto o = coll[i];
-    const double px = o.getMomentum().x, py = o.getMomentum().y, pz = o.getMomentum().z, m = mass(o);
-    E += std::sqrt(px*px + py*py + pz*pz + m*m); x += px; y += py; z += pz;
-  }
-  const double m2 = E*E - x*x - y*y - z*z;
-  return m2 > 0 ? std::sqrt(m2) : 0;
+  return pair_mass(px, py, pz, q, m);
 }
-
-double truth_pair_mass(const edm4hep::MCParticleCollection& mc) {
-  return pair_mass(mc,
-    [](const edm4hep::MCParticle& p) -> double {          // e-/mu- have PDG > 0
+inline double truth_pair_mass(const edm4hep::MCParticleCollection& mc) {
+  return collection_pair_mass(mc,
+    [](const edm4hep::MCParticle& p) -> double {           // e-/mu- have PDG > 0
       const int a = std::abs(p.getPDG());
       return (p.getGeneratorStatus() == 1 && (a == 11 || a == 13)) ? -p.getPDG() : 0; },
     [](const edm4hep::MCParticle& p) -> double { return p.getMass(); });
 }
-
-double reco_pair_mass(const edm4eic::ReconstructedParticleCollection& tracks, double electron_mass) {
-  return pair_mass(tracks,
+inline double reco_pair_mass(const edm4eic::ReconstructedParticleCollection& tracks, double electron_mass) {
+  return collection_pair_mass(tracks,
     [](const edm4eic::ReconstructedParticle& t) -> double { return t.getCharge(); },
     [electron_mass](const edm4eic::ReconstructedParticle&) -> double { return electron_mass; });
+}
 }
 ''')
 
@@ -101,14 +92,15 @@ def main():
         ROOT.EnableImplicitMT(a.threads)
 
     df = (ROOT.podio.CreateDataFrame(strings(urls), strings(COLLECTIONS))
-          .Define('m_true', 'truth_pair_mass(MCParticles)')
-          .Define('m_reco', f'reco_pair_mass(ReconstructedChargedParticles, {common.ELECTRON_MASS})')
+          .Define('m_true', 'upsilon::truth_pair_mass(MCParticles)')
+          .Define('m_reco', f'upsilon::reco_pair_mass(ReconstructedChargedParticles, {common.ELECTRON_MASS})')
           .Define('ntrk', '(int)ReconstructedChargedParticles.size()'))
-    cols = df.AsNumpy(['m_true', 'm_reco', 'ntrk'])
-    tally = common.Tally().fill(cols['m_true'], cols['m_reco'], cols['ntrk'])
+    booked = rdf_common.book(df)                 # lazy: nothing has been read yet
+    tally, cutflow = rdf_common.tally(booked)    # the one event loop
     import podio
     common.write_result(a.out, 'podio_rdf', tally, sel, a.selection, urls, started,
-                        {'ROOT': ROOT.gROOT.GetVersion(), 'podio': podio.__version__, 'numpy': np.__version__})
+                        {'ROOT': ROOT.gROOT.GetVersion(), 'podio': podio.__version__, 'numpy': np.__version__},
+                        {'cutflow': cutflow})
 
 
 if __name__ == '__main__':

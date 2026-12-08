@@ -2,8 +2,10 @@
 """Dilepton mass of exclusive Upsilon events, read with ROOT RDataFrame.
 
 RDataFrame reads the RNTuple columns by name (``MCParticles.momentum.x`` ...)
-and runs the per-event work as compiled C++, over all files at once and on
-several threads. It is the fastest of the three readers here.
+over all files at once and on several threads. The code follows RDataFrame
+practice (see ``rdf_common.py``): ``Define`` with ``ROOT::VecOps``, named
+``Filter``s, lazily booked ``Count``/``Histo1D``/``Report``, one event loop.
+It is the fastest of the readers here.
 
 Per event:
   truth pair  the highest-pT final-state lepton (e or mu) of each charge in MCParticles
@@ -19,26 +21,7 @@ import numpy as np
 import ROOT
 
 import common
-
-ROOT.gInterpreter.Declare(r'''
-#include <cmath>
-#include "ROOT/RVec.hxx"
-// Mass of the highest-pT entry of each sign; -1 when a sign is missing.
-template <class P, class S, class M>
-double pair_mass(const P& px, const P& py, const P& pz, const S& sign, const M& mass) {
-  int ip = -1, in = -1; double bp = -1, bn = -1;
-  for (size_t i = 0; i < px.size(); ++i) {
-    double pt = std::hypot((double)px[i], (double)py[i]);
-    if (sign[i] > 0 && pt > bp) { bp = pt; ip = i; }
-    if (sign[i] < 0 && pt > bn) { bn = pt; in = i; }
-  }
-  if (ip < 0 || in < 0) return -1;
-  auto e = [&](int i) { double x = px[i], y = py[i], z = pz[i], m = mass[i]; return std::sqrt(x*x + y*y + z*z + m*m); };
-  double E = e(ip) + e(in), x = (double)px[ip] + px[in], y = (double)py[ip] + py[in], z = (double)pz[ip] + pz[in];
-  double m2 = E*E - x*x - y*y - z*z;
-  return m2 > 0 ? std::sqrt(m2) : 0;
-}
-''')
+import rdf_common
 
 
 def main():
@@ -52,18 +35,18 @@ def main():
     if a.threads > 1:
         ROOT.EnableImplicitMT(a.threads)
 
+    mc, trk = 'MCParticles', 'ReconstructedChargedParticles'
     df = (ROOT.RDataFrame('events', urls)
-          .Define('lep', 'MCParticles.generatorStatus == 1 && (abs(MCParticles.PDG) == 11 || abs(MCParticles.PDG) == 13)')
-          .Define('m_true', 'pair_mass(MCParticles.momentum.x[lep], MCParticles.momentum.y[lep], MCParticles.momentum.z[lep],'
-                            ' -MCParticles.PDG[lep], MCParticles.mass[lep])')     # e-/mu- have PDG > 0
-          .Define('m_reco', 'pair_mass(ReconstructedChargedParticles.momentum.x, ReconstructedChargedParticles.momentum.y,'
-                            ' ReconstructedChargedParticles.momentum.z, ReconstructedChargedParticles.charge,'
-                            f' ROOT::RVec<double>(ReconstructedChargedParticles.charge.size(), {common.ELECTRON_MASS}))')
-          .Define('ntrk', '(int)ReconstructedChargedParticles.charge.size()'))
-    cols = df.AsNumpy(['m_true', 'm_reco', 'ntrk'])          # one event loop; three numbers per event
-    tally = common.Tally().fill(cols['m_true'], cols['m_reco'], cols['ntrk'])
+          .Define('lep', f'{mc}.generatorStatus == 1 && (abs({mc}.PDG) == 11 || abs({mc}.PDG) == 13)')
+          .Define('m_true', f'upsilon::pair_mass({mc}.momentum.x[lep], {mc}.momentum.y[lep], {mc}.momentum.z[lep],'
+                            f' -{mc}.PDG[lep], {mc}.mass[lep])')                 # e-/mu- have PDG > 0
+          .Define('m_reco', f'upsilon::pair_mass({trk}.momentum.x, {trk}.momentum.y, {trk}.momentum.z, {trk}.charge,'
+                            f' ROOT::RVecD({trk}.charge.size(), {common.ELECTRON_MASS}))')
+          .Define('ntrk', f'(int){trk}.charge.size()'))
+    booked = rdf_common.book(df)                 # lazy: nothing has been read yet
+    tally, cutflow = rdf_common.tally(booked)    # the one event loop
     common.write_result(a.out, 'rdataframe', tally, sel, a.selection, urls, started,
-                        {'ROOT': ROOT.gROOT.GetVersion(), 'numpy': np.__version__})
+                        {'ROOT': ROOT.gROOT.GetVersion(), 'numpy': np.__version__}, {'cutflow': cutflow})
 
 
 if __name__ == '__main__':

@@ -48,7 +48,15 @@ flowchart LR
 
 `lists/upsilon-1M.files.txt.gz` lists every file in the area, 17,999 in all, with sizes. The header records the time it was made. `find_files.py --from-list` selects from it without contacting the door, which is instant and works when the door is down. The trade-off is that it shows the area as it was when the list was made. To refresh it, run `find_files.py --write-list lists/upsilon-1M.files.txt.gz`. To read it by eye, run `zcat lists/upsilon-1M.files.txt.gz | grep Upsilon2S-hiacc`.
 
-`common.py` holds what the readers share: the binning, the peak fit and the result format.
+`common.py` holds what the readers share: the binning, the peak fit and the result format. `rdf_common.py` holds what the two RDataFrame readers share.
+
+The two RDataFrame readers follow RDataFrame practice:
+- per-event quantities are `Define`d with `ROOT::VecOps` and `ROOT::Math::PxPyPzMVector`;
+- selections are named `Filter`s;
+- every `Count`, `Histo1D` and `Report` is booked lazily, so all files are read in one event loop;
+- histograms are filled by RDataFrame and handed to numpy through ROOT's UHI interface (`h.values()`).
+
+The `Report` cut-flow is stored in the result and shown in the report. The uproot and podio readers fill the same bins with numpy.
 
 ## Running
 
@@ -108,12 +116,12 @@ All four readers take the same selection, do the same work per event, and hand t
 flowchart LR
     sel[/"selection.json"/]
 
-    subgraph R ["RDataFrame: 8.6 s for 4 files"]
+    subgraph R ["RDataFrame: 11.6 s for 4 files"]
         direction TB
         r1["RDataFrame('events', urls)<br/>all files, N threads"]
         r2["columns by name<br/>MCParticles.momentum.x ..."]
-        r3["pair_mass in C++,<br/>compiled at run time"]
-        r4["AsNumpy: m_true, m_reco, ntrk"]
+        r3["Define with ROOT::VecOps<br/>named Filters"]
+        r4["lazy Count, Histo1D, Report<br/>one event loop, UHI values()"]
         r1 --> r2 --> r3 --> r4
     end
 
@@ -135,12 +143,12 @@ flowchart LR
         p1 --> p2 --> p3 --> p4
     end
 
-    subgraph H ["RDataFrame on podio: 61 s, one thread"]
+    subgraph H ["RDataFrame on podio: 67 s, one thread"]
         direction TB
         h1["podio::CreateDataFrame(urls, collections)<br/>podio's reader, named collections only"]
         h2["columns are whole collections<br/>edm4hep::MCParticleCollection"]
         h3["C++ functions, compiled at run time<br/>p.getPDG(), p.getMomentum()"]
-        h4["AsNumpy: m_true, m_reco, ntrk"]
+        h4["lazy Count, Histo1D, Report<br/>one event loop, UHI values()"]
         h1 --> h2 --> h3 --> h4
     end
 
@@ -154,10 +162,11 @@ flowchart LR
 | Needs ROOT | yes | no | yes | yes |
 | File read by | ROOT's RNTuple data source | uproot (pure Python) | podio's reader | podio's reader, under RDataFrame |
 | Data as | columns by name (`MCParticles.momentum.x`) | jagged arrays of records, one per collection | frames of typed EDM objects (`p.getMomentum()`) | columns that are whole collections of EDM objects |
-| Per-event code | C++ (JIT) | whole-array operations, no event loop | Python loop | C++ (JIT) using the EDM accessors |
+| Per-event code | `Define` with `ROOT::VecOps`, C++ (JIT) | whole-array operations, no event loop | Python loop | `Define` with C++ (JIT) using the EDM accessors |
+| Histograms filled by | RDataFrame (`Histo1D`), read out through UHI | numpy | numpy | RDataFrame (`Histo1D`), read out through UHI |
 | Parallel | threads (`--threads`) | processes, one file each (`-j`) | processes, one file each (`-j`) | one thread; 4 threads hung in testing |
 | Relations (`particles_begin`, associations) | by hand, through index columns | by hand, through index columns | followed by the EDM accessors | followed by the EDM accessors |
-| 4 files, 4,000 events | 8.6 s, 8 threads | 94 s, 4 processes | 64 s, 4 processes | 61 s, 1 thread |
+| 4 files, 4,000 events | 11.6 s, 8 threads | 94 s, 4 processes | 64 s, 4 processes | 67 s, 1 thread |
 
 These numbers are from the `examples/` run (`exclusive-Upsilon1S`, 4 files, read over the door). All four readers gave the same counts and histograms. The two podio readers use the same reader and the same EDM objects; the hybrid runs the per-event code in C++ and reads only the collections it names, so on one thread it matches the Python loop on four. RDataFrame reads only the columns it uses. In the uproot version, `MCParticles.*` reads every field of the two collections. With uproot 5.7, a list of exact field names (`MCParticles.PDG`) returns empty records from an RNTuple, so a pattern is needed.
 

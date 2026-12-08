@@ -1,6 +1,6 @@
 # exclusive-Upsilon1S: dilepton mass check
 
-Read 4 of the sample's 1000 files (4000 events) in 61.4 s with the podio_rdf reader (ROOT 6.40.04, podio 1.9.0, numpy 2.2.6), on 2026-12-08T17:24:27+00:00.
+Read 4 of the sample's 1000 files (4000 events) in 67.3 s with the podio_rdf reader (ROOT 6.40.04, podio 1.9.0, numpy 2.2.6), on 2026-12-08T17:45:28+00:00.
 
 | Quantity | Value |
 |---|---|
@@ -11,6 +11,12 @@ Read 4 of the sample's 1000 files (4000 events) in 61.4 s with the podio_rdf rea
 | Peak position (core fit) | 9.4454 ± 0.0014 GeV |
 | Peak width (core fit) | 72.8 ± 1.2 MeV |
 | Shift from the Υ(1S) mass 9.4603 GeV | -14.9 MeV |
+
+| RDataFrame filter | Passed | Of |
+|---|---|---|
+| truth lepton pair | 4000 | 4000 |
+| reco track pair | 3702 | 4000 |
+| reco mass in window | 3360 | 3702 |
 
 ![pair mass](exclusive-Upsilon1S.podio_rdf.mass.png)
 

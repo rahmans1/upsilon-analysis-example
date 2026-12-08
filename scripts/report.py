@@ -79,6 +79,9 @@ def main():
             lines.append(f'| Shift from the Υ({r["state"]}) mass {r["pdg_mass"]} GeV | {1000 * (fit["mean"] - r["pdg_mass"]):+.1f} MeV |')
     else:
         lines.append('| Peak fit | not made (too few pairs or fit failed) |')
+    if r.get('cutflow'):
+        lines += ['', '| RDataFrame filter | Passed | Of |', '|---|---|---|']
+        lines += [f'| {c["cut"]} | {c["pass"]} | {c["all"]} |' for c in r['cutflow']]
     lines += ['', f'![pair mass]({os.path.basename(png)})', '',
               'The reconstructed pair is the highest-pT track of each charge, given the electron mass; '
               'no particle identification or event selection is applied. The fit is a Gaussian on the core '

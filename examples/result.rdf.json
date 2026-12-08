@@ -15,8 +15,8 @@
   "root://dtn2304.jlab.org:8443//jlab-osdf-ro/eic/EPIC/work/USER_TEST/upsilon-1M/exclusive-Upsilon1S/FILE/estarlight-1.0_exclusive-Upsilon1S_10x130_q2_0to0.01_run000/plain/RECO_RNTUPLE/estarlight-1.0_exclusive-Upsilon1S_10x130_q2_0to0.01_run000.0002.eicrecon.edm4eic.root",
   "root://dtn2304.jlab.org:8443//jlab-osdf-ro/eic/EPIC/work/USER_TEST/upsilon-1M/exclusive-Upsilon1S/FILE/estarlight-1.0_exclusive-Upsilon1S_10x130_q2_0to0.01_run000/plain/RECO_RNTUPLE/estarlight-1.0_exclusive-Upsilon1S_10x130_q2_0to0.01_run000.0003.eicrecon.edm4eic.root"
  ],
- "made": "2026-12-08T16:41:36+00:00",
- "seconds": 8.6,
+ "made": "2026-12-08T17:44:12+00:00",
+ "seconds": 11.6,
  "state": "1S",
  "pdg_mass": 9.4603,
  "window": [
@@ -547,5 +547,22 @@
     0.0
    ]
   }
- }
+ },
+ "cutflow": [
+  {
+   "cut": "truth lepton pair",
+   "pass": 4000,
+   "all": 4000
+  },
+  {
+   "cut": "reco track pair",
+   "pass": 3702,
+   "all": 4000
+  },
+  {
+   "cut": "reco mass in window",
+   "pass": 3360,
+   "all": 3702
+  }
+ ]
 }
