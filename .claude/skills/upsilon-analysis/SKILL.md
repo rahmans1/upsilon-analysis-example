@@ -1,6 +1,6 @@
 ---
 name: upsilon-analysis
-description: Example analysis workflow over RNTuple RECO files in a user test area on an XRootD door (default the exclusive Upsilon set, USER_TEST/upsilon-1M at JLab). It finds the files of a sample by words, analyses them in place (dilepton mass) with one of three readers (ROOT RDataFrame, uproot with awkward array, podio RNTupleReader), and reports the result as a plot and a markdown page. Use when someone asks to "analyse the upsilon files", "check the Upsilon peak in <sample>", which samples or files the area holds, how to read RNTuple files with uproot, podio or RDataFrame, or for a template of a find → analyse → report workflow on files outside Rucio. Needs eic-shell only; no Rucio, no credential.
+description: Example analysis workflow over RNTuple RECO files in a user test area on an XRootD door (default the exclusive Upsilon set, USER_TEST/upsilon-1M at JLab). It finds the files of a sample by words, analyses them in place (dilepton mass) with one of four readers (ROOT RDataFrame, uproot with awkward array, podio RNTupleReader, RDataFrame on podio via podio::CreateDataFrame), and reports the result as a plot and a markdown page. Use when someone asks to "analyse the upsilon files", "check the Upsilon peak in <sample>", which samples or files the area holds, how to read RNTuple files with uproot, podio or RDataFrame, or for a template of a find → analyse → report workflow on files outside Rucio. Needs eic-shell only; no Rucio, no credential.
 ---
 
 # Find, analyse and report: the Υ example
@@ -10,7 +10,7 @@ The scripts are in `scripts/` at the top of this repository; the README has the 
 | Step | Script | Takes | Writes |
 |---|---|---|---|
 | Find | `find_files.py` | words | `selection.json` |
-| Analyse | `analyse_rdf.py`, `analyse_uproot.py` or `analyse_podio.py` | `selection.json` | `result.<reader>.json` |
+| Analyse | `analyse_rdf.py`, `analyse_uproot.py`, `analyse_podio.py` or `analyse_podio_rdf.py` | `selection.json` | `result.<reader>.json` |
 | Report | `report.py` | a result | `<sample>.<reader>.mass.png`, `<sample>.<reader>.report.md` |
 | Compare | `compare_results.py` | several results | the readers side by side |
 
@@ -31,15 +31,16 @@ Words match anywhere in the name, ignoring case. A word starting with `-` exclud
 
 ## Analyse: which reader
 
-The user asked for a reader (RDataFrame, uproot/awkward, podio) → use that one. Otherwise use `analyse_rdf.py`, which is about ten times faster. To show or check the readers against each other, run all three on the same selection, then run `compare_results.py`. It prints the readers side by side and exits non-zero if they differ.
+The user asked for a reader (RDataFrame, uproot/awkward, podio, RDataFrame on podio) → use that one. Otherwise use `analyse_rdf.py`, which is about ten times faster. To show or check the readers against each other, run all four on the same selection, then run `compare_results.py`. It prints the readers side by side and exits non-zero if they differ.
 
 | Reader | Suits |
 |---|---|
 | `analyse_rdf.py --threads N` | many files; whole samples |
 | `analyse_uproot.py -j N` | no ROOT, a numpy/awkward workflow; a few files |
-| `analyse_podio.py -j N` | EDM objects and relations as in EICrecon; a few files |
+| `analyse_podio.py -j N` | EDM objects and relations as in EICrecon, in Python; a few files |
+| `analyse_podio_rdf.py` | EDM objects and relations in C++ under RDataFrame; one thread only (4 threads hung in testing) |
 
-Timing over the door, 4 files of 1,000 events: RDataFrame 9 s, podio 64 s, uproot 94 s. A whole sample is 1,000 files, so use RDataFrame there and try a few files first.
+Timing over the door, 4 files of 1,000 events: RDataFrame 9 s (8 threads), RDataFrame on podio 61 s (1 thread), podio 64 s (4 processes), uproot 94 s (4 processes). A whole sample is 1,000 files, so use RDataFrame there and try a few files first.
 
 ## Report
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Put the results of several readers side by side and say whether they agree.
 
-    compare_results.py result.rdf.json result.uproot.json result.podio.json
+    compare_results.py result.rdf.json result.uproot.json result.podio.json result.podio_rdf.json
 
 The readers are fed the same selection and do the same per-event work, so the
 counts and histograms are expected to be equal. A one-bin migration can occur

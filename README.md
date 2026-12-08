@@ -1,6 +1,6 @@
 # upsilon-analysis-example
 
-An example ePIC analysis workflow for RNTuple RECO files on an XRootD door. It has three steps: find the files, analyse them, and report the result. The analysis step is written three times, once for each way of reading the files: ROOT RDataFrame, uproot with awkward array, and podio's `RNTupleReader`. All three versions do the same work and write the same result format, so their outputs can be compared number for number.
+An example ePIC analysis workflow for RNTuple RECO files on an XRootD door. It has three steps: find the files, analyse them, and report the result. The analysis step is written four times, once for each way of reading the files: ROOT RDataFrame on the raw columns, uproot with awkward array, podio's `RNTupleReader` in a Python loop, and RDataFrame on top of podio's reader (`podio::CreateDataFrame`). All four versions do the same work and write the same result format, so their outputs can be compared number for number.
 
 By default it reads a set of exclusive Υ(1S, 2S, 3S) samples (eSTARlight dilepton, and SLIGHT tau-pair decays). The set holds 18 samples of about 1,000 files each and is readable without a credential at
 
@@ -26,13 +26,14 @@ flowchart LR
         rdf["analyse_rdf.py<br/>ROOT RDataFrame"]
         upr["analyse_uproot.py<br/>uproot + awkward"]
         pod["analyse_podio.py<br/>podio RNTupleReader"]
+        prd["analyse_podio_rdf.py<br/>RDataFrame on podio"]
     end
 
-    sel --> rdf & upr & pod
+    sel --> rdf & upr & pod & prd
     door ==>|"root:// reads of the RNTuple files"| analyse
 
-    res[/"result.{rdf,uproot,podio}.json<br/>counts, fit, histograms, files read"/]
-    rdf & upr & pod --> res
+    res[/"result.{rdf,uproot,podio,podio_rdf}.json<br/>counts, fit, histograms, files read"/]
+    rdf & upr & pod & prd --> res
 
     res --> rep["report.py"] --> out[/"*.mass.png and *.report.md"/]
     res --> cmp["compare_results.py"] --> verdict[/"side-by-side table:<br/>do the readers agree?"/]
@@ -41,7 +42,7 @@ flowchart LR
 | Step | Script | Takes | Writes |
 |---|---|---|---|
 | Find | `scripts/find_files.py` | words | `selection.json`: the sample and the `root://` address and size of each file |
-| Analyse | `scripts/analyse_rdf.py`, `analyse_uproot.py` or `analyse_podio.py` | `selection.json` | `result.<reader>.json`: counts, peak fit, histograms, the files read |
+| Analyse | `scripts/analyse_rdf.py`, `analyse_uproot.py`, `analyse_podio.py` or `analyse_podio_rdf.py` | `selection.json` | `result.<reader>.json`: counts, peak fit, histograms, the files read |
 | Report | `scripts/report.py` | a result | `<sample>.<reader>.mass.png` and `<sample>.<reader>.report.md` |
 | Compare | `scripts/compare_results.py` | several results | a side-by-side table, and whether they agree |
 
@@ -63,9 +64,10 @@ python3 ../scripts/find_files.py --from-list ../lists/upsilon-1M.files.txt.gz ex
 python3 ../scripts/analyse_rdf.py    --selection selection.json --out result.rdf.json
 python3 ../scripts/analyse_uproot.py --selection selection.json --out result.uproot.json -j 4
 python3 ../scripts/analyse_podio.py  --selection selection.json --out result.podio.json  -j 4
+python3 ../scripts/analyse_podio_rdf.py --selection selection.json --out result.podio_rdf.json
 
 python3 ../scripts/report.py result.rdf.json
-python3 ../scripts/compare_results.py result.rdf.json result.uproot.json result.podio.json
+python3 ../scripts/compare_results.py result.rdf.json result.uproot.json result.podio.json result.podio_rdf.json
 ```
 
 Give `--base root://host:port//path` to `find_files.py` to use another area. The area must have the layout `<base>/<sample>/FILE/<run>/plain/RECO_RNTUPLE/<run>.<chunk>.eicrecon.edm4eic.root`.
@@ -98,9 +100,9 @@ Per event:
 
 The scripts fill both pair masses and count the events with a pair, and the events whose reconstructed mass lies in 8–11 GeV. They then fit a Gaussian to the core of the reconstructed peak. There is no particle identification and no event selection. The result is meaningful for the dilepton samples, not for the `Ditau` ones.
 
-## The three readers
+## The four readers
 
-All three readers take the same selection, do the same work per event, and hand the same numbers to `common.py`. Only the way they get the data out of the files differs.
+All four readers take the same selection, do the same work per event, and hand the same numbers to `common.py`. Only the way they get the data out of the files differs.
 
 ```mermaid
 flowchart LR
@@ -133,22 +135,33 @@ flowchart LR
         p1 --> p2 --> p3 --> p4
     end
 
-    sel --> r1 & u1 & p1
-    r4 & u4 & p4 --> tally["common.Tally and fit_peak"]
+    subgraph H ["RDataFrame on podio: 61 s, one thread"]
+        direction TB
+        h1["podio::CreateDataFrame(urls, collections)<br/>podio's reader, named collections only"]
+        h2["columns are whole collections<br/>edm4hep::MCParticleCollection"]
+        h3["C++ functions, compiled at run time<br/>p.getPDG(), p.getMomentum()"]
+        h4["AsNumpy: m_true, m_reco, ntrk"]
+        h1 --> h2 --> h3 --> h4
+    end
+
+    sel --> r1 & u1 & p1 & h1
+    r4 & u4 & p4 & h4 --> tally["common.Tally and fit_peak"]
     tally --> res[/"result.json<br/>same format, same numbers"/]
 ```
 
-| | RDataFrame | uproot + awkward | podio |
-|---|---|---|---|
-| Needs ROOT | yes | no | yes |
-| Data as | columns by name (`MCParticles.momentum.x`) | jagged arrays of records, one per collection | frames of typed EDM objects (`p.getMomentum()`) |
-| Per-event code | C++ (JIT), multithreaded | whole-array operations, no event loop | Python loop |
-| Relations (`particles_begin`, associations) | by hand, through index columns | by hand, through index columns | followed by the EDM accessors |
-| 4 files, 4,000 events | 8.6 s | 94 s | 64 s |
+| | RDataFrame | uproot + awkward | podio | RDataFrame on podio |
+|---|---|---|---|---|
+| Needs ROOT | yes | no | yes | yes |
+| File read by | ROOT's RNTuple data source | uproot (pure Python) | podio's reader | podio's reader, under RDataFrame |
+| Data as | columns by name (`MCParticles.momentum.x`) | jagged arrays of records, one per collection | frames of typed EDM objects (`p.getMomentum()`) | columns that are whole collections of EDM objects |
+| Per-event code | C++ (JIT) | whole-array operations, no event loop | Python loop | C++ (JIT) using the EDM accessors |
+| Parallel | threads (`--threads`) | processes, one file each (`-j`) | processes, one file each (`-j`) | one thread; 4 threads hung in testing |
+| Relations (`particles_begin`, associations) | by hand, through index columns | by hand, through index columns | followed by the EDM accessors | followed by the EDM accessors |
+| 4 files, 4,000 events | 8.6 s, 8 threads | 94 s, 4 processes | 64 s, 4 processes | 61 s, 1 thread |
 
-These numbers are from the `examples/` run (`exclusive-Upsilon1S`, 4 files, read over the door). All three readers gave the same counts and histograms. RDataFrame reads only the columns it uses. In the uproot version, `MCParticles.*` reads every field of the two collections. With uproot 5.7, a list of exact field names (`MCParticles.PDG`) returns empty records from an RNTuple, so a pattern is needed.
+These numbers are from the `examples/` run (`exclusive-Upsilon1S`, 4 files, read over the door). All four readers gave the same counts and histograms. The two podio readers use the same reader and the same EDM objects; the hybrid runs the per-event code in C++ and reads only the collections it names, so on one thread it matches the Python loop on four. RDataFrame reads only the columns it uses. In the uproot version, `MCParticles.*` reads every field of the two collections. With uproot 5.7, a list of exact field names (`MCParticles.PDG`) returns empty records from an RNTuple, so a pattern is needed.
 
-`examples/` holds the selection, the three results, their reports and plots, and nothing else.
+`examples/` holds the selection, the four results, their reports and plots, and nothing else.
 
 ## As a Claude Code skill
 
