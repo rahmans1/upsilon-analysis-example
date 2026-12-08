@@ -69,7 +69,7 @@ def main():
         m = __import__('analyse_uproot' if a.reader == 'uproot' else 'analyse_podio')
         if a.reader == 'podio':
             import ROOT  # noqa: F401  (loaded here so that start-up is counted as start-up)
-            from podio.root_io import RNTupleReader  # noqa: F401
+            from podio.reading import get_reader  # noqa: F401
         clock.mark('start-up: imports')
         tally = common.Tally()
         for i, url in enumerate(urls):

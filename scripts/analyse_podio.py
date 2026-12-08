@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dilepton mass of exclusive Upsilon events, read with podio's RNTupleReader.
+"""Dilepton mass of exclusive Upsilon events, read with podio's reader.
 
 podio gives back the EDM itself: a frame per event, collections of typed
 objects with their accessors (``getPDG()``, ``getMomentum()``), and the
@@ -17,6 +17,11 @@ Per event, the same as ``analyse_rdf.py``:
   truth pair  the highest-pT final-state lepton (e or mu) of each charge in MCParticles
   reco pair   the highest-pT track of each charge in ReconstructedChargedParticles,
               given the electron mass
+
+``podio.reading.get_reader`` picks the TTree or the RNTuple reader for each
+file. It decides from the first file of a list, so a list that mixes the two
+formats crashes it (podio 1.9). Here each file gets its own reader, so mixed
+lists work.
 
     analyse_podio.py --selection selection.json --out result.podio.json [-j 8]
 """
@@ -50,9 +55,9 @@ def pair_mass(entries):
 
 
 def one(url):
-    from podio.root_io import RNTupleReader      # imported in the worker, after the fork
+    from podio.reading import get_reader       # imported in the worker, after the fork
     m_true, m_reco, ntrk = [], [], []
-    for frame in RNTupleReader(url).get('events', COLLECTIONS):
+    for frame in get_reader(url).get('events', COLLECTIONS):   # TTree or RNTuple, as the file is
         leptons = []
         for p in frame.get('MCParticles'):
             if p.getGeneratorStatus() == 1 and abs(p.getPDG()) in (11, 13):

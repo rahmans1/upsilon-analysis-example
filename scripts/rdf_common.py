@@ -6,7 +6,15 @@ selections are named ``Filter``s; every result (``Count``, ``Histo1D``,
 ``Report``) is booked lazily first and the event loop runs once, when the
 first result is read. The histograms come back to numpy through ROOT's
 UHI interface (``h.values()``).
+
+One data frame reads one storage format. In a list that mixes TTree and
+RNTuple files (the transition period), ``group_by_format`` splits the files
+and ``run`` runs one frame per format and merges the results. The column
+names of podio files are the same in both formats, so one ``Define`` serves
+both.
 """
+from concurrent.futures import ThreadPoolExecutor
+
 import ROOT
 
 import common
@@ -63,3 +71,45 @@ def tally(booked):
     cutflow = [{'cut': c.GetName(), 'pass': int(c.GetPass()), 'all': int(c.GetAll())}
                for r in booked['reports'] for c in r.GetValue()]
     return t, cutflow
+
+
+def file_format(url):
+    """'RNTuple' or 'TTree': the name says so when it ends in .rnt.root, otherwise the file is asked."""
+    if url.endswith('.rnt.root'):
+        return 'RNTuple'
+    f = ROOT.TFile.Open(url)
+    if not f or f.IsZombie():
+        raise OSError(f'cannot open {url}')
+    key = f.GetKey('events')
+    kind = key.GetClassName() if key else ''
+    f.Close()
+    if not kind:
+        raise OSError(f'no "events" in {url}')
+    return 'RNTuple' if 'RNTuple' in kind else 'TTree'
+
+
+def group_by_format(urls, workers=16):
+    """The files split by storage format, in their order. One data frame cannot mix TTree and RNTuple."""
+    ROOT.EnableThreadSafety()
+    with ThreadPoolExecutor(workers) as pool:
+        kinds = list(pool.map(file_format, urls))
+    groups = {}
+    for url, kind in zip(urls, kinds):
+        groups.setdefault(kind, []).append(url)
+    return groups
+
+
+def run(frames_by_format, concurrent=True):
+    """Book every frame, run their event loops (together with RunGraphs when concurrent), merge the results."""
+    booked = {k: book(df) for k, df in frames_by_format.items()}
+    if concurrent and len(booked) > 1:
+        ROOT.RDF.RunGraphs([b['events'] for b in booked.values()])
+    total, cut = common.Tally(), {}
+    for b in booked.values():
+        t, cutflow = tally(b)
+        total.add(t)
+        for c in cutflow:
+            m = cut.setdefault(c['cut'], {'cut': c['cut'], 'pass': 0, 'all': 0})
+            m['pass'] += c['pass']
+            m['all'] += c['all']
+    return total, list(cut.values())

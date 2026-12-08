@@ -40,7 +40,11 @@ The user asked for a reader (RDataFrame, uproot/awkward, podio, RDataFrame on po
 | `analyse_podio.py -j N` | EDM objects and relations as in EICrecon, in Python; a few files |
 | `analyse_podio_rdf.py` | EDM objects and relations in C++ under RDataFrame; one thread only (4 threads hung in testing) |
 
-Timing over the door, 4 files of 1,000 events, whole run: uproot 8 s (4 processes), RDataFrame 17 s (8 threads, about 10 s of it start-up), podio 41 s (4 processes), RDataFrame on podio 74 s (1 thread). These vary from run to run with load on the door. When quoting a time, say which of the result's two times it is: `seconds_total` covers the whole run, and `seconds` is the time after start-up. The two podio readers read whole events (about 258 MB per file, against 26–29 MB for the column readers), so avoid them for whole samples. `profile_readers.py --reader R` profiles one reader on a selection, on one core: start-up, time and bytes per file. The README's "Where the time goes" has the breakdown.
+Timing over the door, 4 files of 1,000 events, whole run: uproot 10.1 s (4 processes), RDataFrame 17.3 s (8 threads, about 14 s of it start-up), podio 57 s (4 processes), RDataFrame on podio 81 s (1 thread). These vary from run to run with load on the door. When quoting a time, say which of the result's two times it is: `seconds_total` covers the whole run, and `seconds` is the time after start-up. The two podio readers read whole events (about 258 MB per file, against 26–29 MB for the column readers), so avoid them for whole samples. `profile_readers.py --reader R` profiles one reader on a selection, on one core: start-up, time and bytes per file. The README's "Where the time goes" has the breakdown.
+
+## TTree and RNTuple files
+
+A selection may mix the two storage formats, as samples will during the transition. Every reader handles a mixed list. The RDataFrame readers run one frame per format and merge the results. uproot and podio choose per file. Do not hand a mixed list to `podio.reading.get_reader` or to `podio::CreateDataFrame` yourself: both decide the format from the first file, and podio 1.9 crashed on a mixed list. The README's "TTree and RNTuple in one list" has the details.
 
 ## Report
 

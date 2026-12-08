@@ -12,6 +12,9 @@ the columns used (about 25 MB of a 262 MB file). With uproot 5.7,
 RNTuple, and ``arrays(filter_name='MCParticles.*')`` reads and decodes the whole
 collection, which took about 70 s per file.
 
+Each file is read according to its own format, TTree or RNTuple, so a list
+that mixes the two works.
+
 Per event, the same as ``analyse_rdf.py``:
   truth pair  the highest-pT final-state lepton (e or mu) of each charge in MCParticles
   reco pair   the highest-pT track of each charge in ReconstructedChargedParticles,
@@ -52,8 +55,19 @@ def pair_mass(p, sign):
 
 
 def read(events, collection):
-    """The needed fields of one collection, each read on its own, zipped into records."""
-    return ak.zip({f: events[f'{collection}.{f}'].array() for f in FIELDS[collection]}, depth_limit=2)
+    """The needed fields of one collection, each read on its own, zipped into records.
+
+    The two storage formats name the fields differently: an RNTuple has a field
+    ``MCParticles.momentum`` (a record of x, y, z); a TTree has only the leaves
+    ``MCParticles.momentum.x`` and so on.
+    """
+    def field(name):
+        if 'RNTuple' in events.classname:
+            return events[name].array()
+        if name in events:
+            return events[name].array()
+        return ak.zip({c: events[f'{name}.{c}'].array() for c in 'xyz'})
+    return ak.zip({f: field(f'{collection}.{f}') for f in FIELDS[collection]}, depth_limit=2)
 
 
 def one(url):

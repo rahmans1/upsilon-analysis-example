@@ -47,11 +47,11 @@ def main():
     if a.threads > 1:
         ROOT.EnableImplicitMT(a.threads)
 
-    df = frame(urls)
-    booked = rdf_common.book(df)                 # lazy: nothing has been read yet
-    tally, cutflow = rdf_common.tally(booked)    # the one event loop
+    groups = rdf_common.group_by_format(urls)    # one frame per storage format
+    print('formats:', {k: len(v) for k, v in groups.items()})
+    tally, cutflow = rdf_common.run({k: frame(v) for k, v in groups.items()}, concurrent=True)
     common.write_result(a.out, 'rdataframe', tally, sel, a.selection, urls, started,
-                        {'ROOT': ROOT.gROOT.GetVersion(), 'numpy': np.__version__}, {'cutflow': cutflow})
+                        {'ROOT': ROOT.gROOT.GetVersion(), 'numpy': np.__version__}, {'cutflow': cutflow, 'formats': {k: len(v) for k, v in groups.items()}})
 
 
 if __name__ == '__main__':
