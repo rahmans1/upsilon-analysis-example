@@ -17,6 +17,8 @@ root://dtn2304.jlab.org:8443//jlab-osdf-ro/eic/EPIC/work/USER_TEST/upsilon-1M
 | Report | `scripts/report.py` | a result | `<sample>.<reader>.mass.png` and `<sample>.<reader>.report.md` |
 | Compare | `scripts/compare_results.py` | several results | a side-by-side table, and whether they agree |
 
+`lists/upsilon-1M.files.txt.gz` lists every file in the area, 17,999 in all, with sizes. The header records the time it was made. `find_files.py --from-list` selects from it without contacting the door, which is instant and works when the door is down. The trade-off is that it shows the area as it was when the list was made. To refresh it, run `find_files.py --write-list lists/upsilon-1M.files.txt.gz`. To read it by eye, run `zcat lists/upsilon-1M.files.txt.gz | grep Upsilon2S-hiacc`.
+
 `common.py` holds what the readers share: the binning, the peak fit and the result format.
 
 ## Running
@@ -28,6 +30,7 @@ cd examples
 python3 ../scripts/find_files.py                                   # list the samples
 python3 ../scripts/find_files.py upsilon1s -ditau                  # narrow by words; -word excludes
 python3 ../scripts/find_files.py exclusive-Upsilon1S --select selection.json --max-files 4
+python3 ../scripts/find_files.py --from-list ../lists/upsilon-1M.files.txt.gz exclusive-Upsilon1S --select selection.json --max-files 4   # same, from the list
 
 python3 ../scripts/analyse_rdf.py    --selection selection.json --out result.rdf.json
 python3 ../scripts/analyse_uproot.py --selection selection.json --out result.uproot.json -j 4

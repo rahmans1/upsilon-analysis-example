@@ -27,6 +27,8 @@ The search works on words, not meaning, so turning what the user said into words
 
 Words match anywhere in the name, ignoring case. A word starting with `-` excludes names containing it. A whole sample name (`exclusive-Upsilon1S`) selects only that sample. Run without `--select` first and read what matches. When the description leaves more than one sample, show the user the choices and ask; do not pick for them. Then use `--select selection.json`, with `--max-files N` for a quick look; the default is all files in the sample. The script lists any run that has no file.
 
+`--from-list lists/upsilon-1M.files.txt.gz` selects from the file list kept in the repository, not from the door. Use it when the door is slow or down, or for a quick answer about what the area holds. The list shows the area as it was when the list was made (the date is in its header and in the selection's `source`), so state that date when you answer from it. With the list, runs that have no file are not reported. `--write-list` refreshes the list; do this only when the user asks.
+
 ## Analyse: which reader
 
 The user asked for a reader (RDataFrame, uproot/awkward, podio) → use that one. Otherwise use `analyse_rdf.py`, which is about ten times faster. To show or check the readers against each other, run all three on the same selection, then run `compare_results.py`. It prints the readers side by side and exits non-zero if they differ.
