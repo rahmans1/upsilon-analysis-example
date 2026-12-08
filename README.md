@@ -10,6 +10,34 @@ root://dtn2304.jlab.org:8443//jlab-osdf-ro/eic/EPIC/work/USER_TEST/upsilon-1M
 
 ## Steps
 
+```mermaid
+flowchart LR
+    door[("XRootD door<br/>USER_TEST/upsilon-1M<br/>18 samples, 17,999 files")]
+    list[("lists/upsilon-1M.files.txt.gz<br/>file list with sizes")]
+    find["find_files.py<br/>match words to sample names"]
+    sel[/"selection.json<br/>one sample, a root:// URL per file"/]
+
+    door -->|"xrdfs ls"| find
+    list -->|"--from-list"| find
+    find -.->|"--write-list"| list
+    find -->|"--select"| sel
+
+    subgraph analyse ["Analyse: pick one reader"]
+        rdf["analyse_rdf.py<br/>ROOT RDataFrame"]
+        upr["analyse_uproot.py<br/>uproot + awkward"]
+        pod["analyse_podio.py<br/>podio RNTupleReader"]
+    end
+
+    sel --> rdf & upr & pod
+    door ==>|"root:// reads of the RNTuple files"| analyse
+
+    res[/"result.{rdf,uproot,podio}.json<br/>counts, fit, histograms, files read"/]
+    rdf & upr & pod --> res
+
+    res --> rep["report.py"] --> out[/"*.mass.png and *.report.md"/]
+    res --> cmp["compare_results.py"] --> verdict[/"side-by-side table:<br/>do the readers agree?"/]
+```
+
 | Step | Script | Takes | Writes |
 |---|---|---|---|
 | Find | `scripts/find_files.py` | words | `selection.json`: the sample and the `root://` address and size of each file |
@@ -44,6 +72,25 @@ Give `--base root://host:port//path` to `find_files.py` to use another area. The
 
 ## The analysis
 
+```mermaid
+flowchart TB
+    ev(["one event"])
+    ev --> mc["MCParticles"]
+    ev --> trk["ReconstructedChargedParticles"]
+
+    mc --> lep["final-state e or mu<br/>generatorStatus == 1"]
+    lep --> lt["highest-pT lepton of each charge"]
+    lt --> mt["m_true: truth pair mass"]
+
+    trk --> tt["highest-pT track of each charge,<br/>given the electron mass"]
+    tt --> mr["m_reco: reconstructed pair mass"]
+    trk --> nt["n_charged: number of tracks"]
+
+    mt & mr & nt --> tally["common.Tally<br/>counts and histograms"]
+    tally --> fit["common.fit_peak<br/>Gaussian on the core of the m_reco peak"]
+    fit --> res[/"result.json"/]
+```
+
 Per event:
 
 - **Truth pair:** the highest-pT final-state electron or muon of each charge in `MCParticles`.
@@ -52,6 +99,44 @@ Per event:
 The scripts fill both pair masses and count the events with a pair, and the events whose reconstructed mass lies in 8–11 GeV. They then fit a Gaussian to the core of the reconstructed peak. There is no particle identification and no event selection. The result is meaningful for the dilepton samples, not for the `Ditau` ones.
 
 ## The three readers
+
+All three readers take the same selection, do the same work per event, and hand the same numbers to `common.py`. Only the way they get the data out of the files differs.
+
+```mermaid
+flowchart LR
+    sel[/"selection.json"/]
+
+    subgraph R ["RDataFrame: 8.6 s for 4 files"]
+        direction TB
+        r1["RDataFrame('events', urls)<br/>all files, N threads"]
+        r2["columns by name<br/>MCParticles.momentum.x ..."]
+        r3["pair_mass in C++,<br/>compiled at run time"]
+        r4["AsNumpy: m_true, m_reco, ntrk"]
+        r1 --> r2 --> r3 --> r4
+    end
+
+    subgraph U ["uproot + awkward: 94 s"]
+        direction TB
+        u1["uproot.open(url)['events']<br/>one file per process, no ROOT"]
+        u2["arrays(filter_name='MCParticles.*')<br/>jagged arrays of records"]
+        u3["masks and ak.argmax<br/>whole-array operations, no event loop"]
+        u4["numpy arrays: m_true, m_reco, ntrk"]
+        u1 --> u2 --> u3 --> u4
+    end
+
+    subgraph P ["podio: 64 s"]
+        direction TB
+        p1["RNTupleReader(url).get('events')<br/>one file per process"]
+        p2["frame.get('MCParticles')<br/>typed EDM objects"]
+        p3["Python loop over particles<br/>p.getPDG(), p.getMomentum()"]
+        p4["lists: m_true, m_reco, ntrk"]
+        p1 --> p2 --> p3 --> p4
+    end
+
+    sel --> r1 & u1 & p1
+    r4 & u4 & p4 --> tally["common.Tally and fit_peak"]
+    tally --> res[/"result.json<br/>same format, same numbers"/]
+```
 
 | | RDataFrame | uproot + awkward | podio |
 |---|---|---|---|
