@@ -5,9 +5,12 @@ uproot reads the RNTuple in pure Python (no ROOT) into awkward arrays: one
 jagged array per collection, one entry per event, one record per particle. The
 per-event work is written as whole-array operations, with no loop over events.
 
-Ask uproot for whole collections with a pattern, ``MCParticles.*``. With
-uproot 5.7 a list of exact names (``MCParticles.PDG``) returns records with
-no fields from an RNTuple.
+Each needed field is read on its own, ``events['MCParticles.momentum'].array()``,
+and the fields of a collection are zipped back into records. This reads only
+the columns used (about 25 MB of a 262 MB file). With uproot 5.7,
+``events.arrays([...exact names...])`` returns records with no fields from an
+RNTuple, and ``arrays(filter_name='MCParticles.*')`` reads and decodes the whole
+collection, which took about 70 s per file.
 
 Per event, the same as ``analyse_rdf.py``:
   truth pair  the highest-pT final-state lepton (e or mu) of each charge in MCParticles
@@ -26,7 +29,8 @@ import uproot
 
 import common
 
-COLLECTIONS = ['MCParticles.*', 'ReconstructedChargedParticles.*']
+FIELDS = {'MCParticles': ['PDG', 'generatorStatus', 'mass', 'momentum'],
+          'ReconstructedChargedParticles': ['charge', 'momentum']}
 
 
 def leading(p, mask):
@@ -47,9 +51,14 @@ def pair_mass(p, sign):
     return np.where(ok1 & ok2, m, -1.0)
 
 
+def read(events, collection):
+    """The needed fields of one collection, each read on its own, zipped into records."""
+    return ak.zip({f: events[f'{collection}.{f}'].array() for f in FIELDS[collection]}, depth_limit=2)
+
+
 def one(url):
-    a = uproot.open(url)['events'].arrays(filter_name=COLLECTIONS)
-    mc, trk = a.MCParticles, a.ReconstructedChargedParticles
+    events = uproot.open(url)['events']
+    mc, trk = read(events, 'MCParticles'), read(events, 'ReconstructedChargedParticles')
     lep = mc[(mc.generatorStatus == 1) & ((abs(mc.PDG) == 11) | (abs(mc.PDG) == 13))]
     m_true = pair_mass(lep, -lep.PDG)                        # e-/mu- have PDG > 0
     trk = ak.with_field(trk, ak.full_like(trk.charge, common.ELECTRON_MASS, dtype=np.float64), 'mass')

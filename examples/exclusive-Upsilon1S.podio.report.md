@@ -1,6 +1,6 @@
 # exclusive-Upsilon1S: dilepton mass check
 
-Read 4 of the sample's 1000 files (4000 events) in 64.4 s with the podio reader (ROOT 6.40.04, numpy 2.2.6), on 2026-12-08T16:44:27+00:00.
+Read 4 of the sample's 1000 files (4000 events) in 56.9 s with the podio reader (ROOT 6.40.04, numpy 2.2.6), on 2026-12-08T18:08:32+00:00.
 
 | Quantity | Value |
 |---|---|

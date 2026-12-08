@@ -31,16 +31,16 @@ Words match anywhere in the name, ignoring case. A word starting with `-` exclud
 
 ## Analyse: which reader
 
-The user asked for a reader (RDataFrame, uproot/awkward, podio, RDataFrame on podio) → use that one. Otherwise use `analyse_rdf.py`, which is about ten times faster. To show or check the readers against each other, run all four on the same selection, then run `compare_results.py`. It prints the readers side by side and exits non-zero if they differ.
+The user asked for a reader (RDataFrame, uproot/awkward, podio, RDataFrame on podio) → use that one. Otherwise use `analyse_rdf.py` (the ROOT way), or `analyse_uproot.py` when ROOT is not wanted; both read only the columns used. To show or check the readers against each other, run all four on the same selection, then run `compare_results.py`. It prints the readers side by side and exits non-zero if they differ.
 
 | Reader | Suits |
 |---|---|
 | `analyse_rdf.py --threads N` | many files; whole samples |
-| `analyse_uproot.py -j N` | no ROOT, a numpy/awkward workflow; a few files |
+| `analyse_uproot.py -j N` | no ROOT, a numpy/awkward workflow; fast, reads only the fields used |
 | `analyse_podio.py -j N` | EDM objects and relations as in EICrecon, in Python; a few files |
 | `analyse_podio_rdf.py` | EDM objects and relations in C++ under RDataFrame; one thread only (4 threads hung in testing) |
 
-Timing over the door, 4 files of 1,000 events: RDataFrame 12 s (8 threads), RDataFrame on podio 67 s (1 thread), podio 64 s (4 processes), uproot 94 s (4 processes). A whole sample is 1,000 files, so use RDataFrame there and try a few files first.
+Timing over the door, 4 files of 1,000 events: uproot 3.5 s (4 processes), RDataFrame 12 s (8 threads, about 10 s of it startup), podio 57 s (4 processes), RDataFrame on podio 67 s (1 thread). The two podio readers read whole events (about 256 MB per file, against 25 MB for the column readers), so avoid them for whole samples. The README's "Where the time goes" has the breakdown.
 
 ## Report
 

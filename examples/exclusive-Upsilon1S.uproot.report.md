@@ -1,6 +1,6 @@
 # exclusive-Upsilon1S: dilepton mass check
 
-Read 4 of the sample's 1000 files (4000 events) in 94.0 s with the uproot reader (uproot 5.7.1, awkward 2.9.0, numpy 2.2.6), on 2026-12-08T16:43:19+00:00.
+Read 4 of the sample's 1000 files (4000 events) in 3.5 s with the uproot reader (uproot 5.7.1, awkward 2.9.0, numpy 2.2.6), on 2026-12-08T18:07:31+00:00.
 
 | Quantity | Value |
 |---|---|

@@ -5,8 +5,13 @@ podio gives back the EDM itself: a frame per event, collections of typed
 objects with their accessors (``getPDG()``, ``getMomentum()``), and the
 relations between them. Code written this way reads like the C++ of an
 EICrecon algorithm. The work is a Python loop over events and particles, so
-it is the slowest reader here by far (about 45 s per 1,000-event file over the
-door). Use it for a few files, or when relations matter.
+it is slow (about 30 s per 1,000-event file over the door). Use it for a few
+files, or when relations matter.
+
+Name the collections in ``reader.get('events', COLLECTIONS)``: without them
+podio builds every collection of the event (about 45 s per file). With podio
+1.9 the whole event is still read from the file (about 256 MB), so naming the
+collections saves object building, not bytes.
 
 Per event, the same as ``analyse_rdf.py``:
   truth pair  the highest-pT final-state lepton (e or mu) of each charge in MCParticles
@@ -23,6 +28,8 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 import common
+
+COLLECTIONS = ['MCParticles', 'ReconstructedChargedParticles']
 
 
 def pair_mass(entries):
@@ -45,7 +52,7 @@ def pair_mass(entries):
 def one(url):
     from podio.root_io import RNTupleReader      # imported in the worker, after the fork
     m_true, m_reco, ntrk = [], [], []
-    for frame in RNTupleReader(url).get('events'):
+    for frame in RNTupleReader(url).get('events', COLLECTIONS):
         leptons = []
         for p in frame.get('MCParticles'):
             if p.getGeneratorStatus() == 1 and abs(p.getPDG()) in (11, 13):
