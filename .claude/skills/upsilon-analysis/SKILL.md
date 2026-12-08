@@ -1,0 +1,51 @@
+---
+name: upsilon-analysis
+description: Example analysis workflow over RNTuple RECO files in a user test area on an XRootD door (default the exclusive Upsilon set, USER_TEST/upsilon-1M at JLab). It finds the files of a sample by words, analyses them in place (dilepton mass) with one of three readers (ROOT RDataFrame, uproot with awkward array, podio RNTupleReader), and reports the result as a plot and a markdown page. Use when someone asks to "analyse the upsilon files", "check the Upsilon peak in <sample>", which samples or files the area holds, how to read RNTuple files with uproot, podio or RDataFrame, or for a template of a find → analyse → report workflow on files outside Rucio. Needs eic-shell only; no Rucio, no credential.
+---
+
+# Find, analyse and report: the Υ example
+
+The scripts are in `scripts/` at the top of this repository; the README has the details. Run them inside eic-shell. When running non-interactively, pipe the commands to the container on stdin.
+
+| Step | Script | Takes | Writes |
+|---|---|---|---|
+| Find | `find_files.py` | words | `selection.json` |
+| Analyse | `analyse_rdf.py`, `analyse_uproot.py` or `analyse_podio.py` | `selection.json` | `result.<reader>.json` |
+| Report | `report.py` | a result | `<sample>.<reader>.mass.png`, `<sample>.<reader>.report.md` |
+| Compare | `compare_results.py` | several results | the readers side by side |
+
+## Find
+
+The search works on words, not meaning, so turning what the user said into words that appear in sample names is your job:
+
+| The user says | Words |
+|---|---|
+| Υ(1S), "upsilon 2S", "the 3S" | `upsilon1s`, `upsilon2s`, `upsilon3s` |
+| high acceptance / high divergence setting | `hiacc`, `hidiv` |
+| the nominal setting | `-hiacc -hidiv` |
+| tau-pair decays / the dilepton ones | `ditau` / `-ditau` |
+
+Words match anywhere in the name, ignoring case. A word starting with `-` excludes names containing it. A whole sample name (`exclusive-Upsilon1S`) selects only that sample. Run without `--select` first and read what matches. When the description leaves more than one sample, show the user the choices and ask; do not pick for them. Then use `--select selection.json`, with `--max-files N` for a quick look; the default is all files in the sample. The script lists any run that has no file.
+
+## Analyse: which reader
+
+The user asked for a reader (RDataFrame, uproot/awkward, podio) → use that one. Otherwise use `analyse_rdf.py`, which is about ten times faster. To show or check the readers against each other, run all three on the same selection, then run `compare_results.py`. It prints the readers side by side and exits non-zero if they differ.
+
+| Reader | Suits |
+|---|---|
+| `analyse_rdf.py --threads N` | many files; whole samples |
+| `analyse_uproot.py -j N` | no ROOT, a numpy/awkward workflow; a few files |
+| `analyse_podio.py -j N` | EDM objects and relations as in EICrecon; a few files |
+
+Timing over the door, 4 files of 1,000 events: RDataFrame 9 s, podio 64 s, uproot 94 s. A whole sample is 1,000 files, so use RDataFrame there and try a few files first.
+
+## Report
+
+`report.py result.<reader>.json`. Every number on the page comes from the result. When telling the user, give the headline numbers one line each: events read, reco-pair fraction, peak position and width, shift from the Υ mass, and the reader used. Give the paths of the page and the plot. Do not paste the page.
+
+## Limits to state when they bear on the answer
+
+- **Dilepton samples only.** The scripts run on the `Ditau` samples, but the mass of the two leading tracks there is not a Υ peak.
+- **No PID, no event selection.** Every track gets the electron mass.
+- **The core fit leaves out the radiative tail.** The fitted peak sits 15–18 MeV below the PDG mass.
+- **Test files, not production.** They have no Rucio record. The listing is whatever the door shows at the time of the run.
