@@ -1,0 +1,22 @@
+{
+ "_about": "Cross section of each sample in pb, as generated (before any detector selection). null = not known. The generator files hold none: the eSTARlight files have no GenCrossSection, and in the DDVCS files the GenCrossSection slot holds a per-event value (median 1) that is not the sample cross section. Fill from the generator logs or from the people who made the samples, and record where each number came from in _source.",
+ "unit": "pb",
+ "samples": {
+  "exclusive-Upsilon1S": null,
+  "exclusive-Upsilon2S": null,
+  "exclusive-Upsilon3S": null,
+  "exclusive-Upsilon1S-hiacc": null,
+  "exclusive-Upsilon2S-hiacc": null,
+  "exclusive-Upsilon3S-hiacc": null,
+  "exclusive-Upsilon1S-hidiv": null,
+  "exclusive-Upsilon2S-hidiv": null,
+  "exclusive-Upsilon3S-hidiv": null,
+  "ab_9x130_ddvcs_ee_bhonly_hplus": null,
+  "ab_9x130_ddvcs_ee_bhonly_hminus": null,
+  "ab_9x275_ddvcs_ee_bhonly_hplus_hiacc": null,
+  "ab_9x275_ddvcs_ee_bhonly_hminus_hiacc": null,
+  "ab_9x275_ddvcs_ee_bhonly_hplus_hidiv": null,
+  "ab_9x275_ddvcs_ee_bhonly_hminus_hidiv": null
+ },
+ "_source": {}
+}

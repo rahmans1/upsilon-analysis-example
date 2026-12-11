@@ -8,6 +8,8 @@ By default it reads a set of exclusive Υ(1S, 2S, 3S) samples (eSTARlight dilept
 root://dtn2304.jlab.org:8443//jlab-osdf-ro/eic/EPIC/work/USER_TEST/upsilon-1M
 ```
 
+The matching DDVCS Bethe-Heitler e+e- samples, the continuum under the dielectron peaks, can be read as background; see [The DDVCS Bethe-Heitler background](#the-ddvcs-bethe-heitler-background).
+
 ## Steps
 
 ```mermaid
@@ -46,6 +48,7 @@ flowchart LR
 | Report | `scripts/report.py` | a result | `<sample>.<reader>.mass.png` and `<sample>.<reader>.report.md` |
 | Compare | `scripts/compare_results.py` | several results | a side-by-side table, and whether they agree |
 | Profile | `scripts/profile_readers.py` | a selection and one reader | start-up, time and bytes per file on one core |
+| Signal and background | `scripts/signal_background.py` | Υ results and DDVCS Bethe-Heitler results | the Υ peaks on the e+e- continuum: plot, page, S and B per state |
 
 `lists/upsilon-1M.files.txt.gz` lists every file in the area, 17,999 in all, with sizes. The header records the time it was made. `find_files.py --from-list` selects from it without contacting the door, which is instant and works when the door is down. The trade-off is that it shows the area as it was when the list was made. To refresh it, run `find_files.py --write-list lists/upsilon-1M.files.txt.gz`. To read it by eye, run `zcat lists/upsilon-1M.files.txt.gz | grep Upsilon2S-hiacc`.
 
@@ -219,6 +222,39 @@ During the transition, a sample may hold files of both storage formats. Each rea
 | podio | `podio.reading.get_reader` picks the TTree or the RNTuple reader for a file, at a cost of about 1 s per file over the door. It decides from the first file of a list: with podio 1.9 a mixed list crashed it (segmentation fault). Each file therefore gets its own reader. |
 
 This was checked on two files of the example, with TTree copies made by `podio-ttree-to-rntuple --reverse` in the release that produced them (26.12.0). All four readers ran on RNTuple only, TTree only, and both mixed orders, and all 16 results were identical.
+
+## The DDVCS Bethe-Heitler background
+
+The Υ dielectron peaks sit on the continuum of Bethe-Heitler e+e- pairs, e p → e' p' e+ e-. A matching set of those is on the same door, generated in the pair-mass range 8-14 GeV:
+
+```
+root://dtn2304.jlab.org:8443//jlab-osdf-ro/eic/EPIC/work/USER_TEST/ddvcs-ee-bh-1M
+```
+
+It has 6 samples of 1,000 files (1,000 events each), one for each beam setting of the Υ set and each electron helicity. `find_files.py --area ddvcs` searches it, and `lists/ddvcs-ee-bh-1M.files.txt.gz` lists it. Its layout is flat (`<base>/FILE/<sample>/plain/RECO_RNTUPLE/...`); `find_files.py` reads both layouts.
+
+| Υ samples | Background samples (both helicities) |
+|---|---|
+| `exclusive-UpsilonNS` | `ab_9x130_ddvcs_ee_bhonly_hplus`, `ab_9x130_ddvcs_ee_bhonly_hminus` |
+| `exclusive-UpsilonNS-hiacc` | `ab_9x275_ddvcs_ee_bhonly_hplus_hiacc`, `..._hminus_hiacc` |
+| `exclusive-UpsilonNS-hidiv` | `ab_9x275_ddvcs_ee_bhonly_hplus_hidiv`, `..._hminus_hidiv` |
+
+The background is analysed with the same readers and the same code as the signal, so the reconstructed pair means the same in both: the highest-pT track of each charge. `signal_background.py` then takes the Υ results and the background results of one beam setting. It refuses a mismatch, averages the two helicities, and adds the Υ states.
+
+```bash
+cd examples/signal-background
+for n in 1 2 3; do python3 ../../scripts/find_files.py exclusive-Upsilon${n}S --select sel.${n}S.json --max-files 4; done
+for h in hplus hminus; do python3 ../../scripts/find_files.py --area ddvcs 9x130 $h --select sel.bh_$h.json --max-files 4; done
+for x in 1S 2S 3S bh_hplus bh_hminus; do python3 ../../scripts/analyse_rdf.py --selection sel.$x.json --out result.$x.json; done
+python3 ../../scripts/signal_background.py --signal result.1S.json result.2S.json result.3S.json \
+    --background result.bh_hplus.json result.bh_hminus.json --xsec ../../cross_sections.json --lumi 10 --out sb.9x130
+```
+
+**Normalisation needs cross sections that the files do not hold.** Each simulated event stands for σ·L/N events, with σ the sample's cross section, L the integrated luminosity (`--lumi`, fb⁻¹) and N the events read. The eSTARlight files carry no `GenCrossSection`. In the DDVCS files the `GenCrossSection` slot holds a value that changes from event to event (median 1, up to about 9), which is not the sample cross section, and it does not reach the RECO files (`EventHeader.weight` is 1). The cross sections therefore go in `cross_sections.json` by hand, in pb, with their source; all entries are `null` (unknown) for now. While any cross section of the samples given is unknown, the script draws the shapes only, each scaled to unit area, and counts the simulated events in each window. With all of them known, it stacks the expected events and gives, per Υ state, the signal S and background B within ±2σ of the state's own core fit, S/√B and S/B. It also gives the simulated background events in each window, which says how well B is known from the files read.
+
+`examples/signal-background/` holds the shapes-only run at 9x130, 4 files per sample (`sb.9x130.png`, `.md`, `.json`). Within ±2σ of each peak, 250-300 of the 8,000 simulated background events fall, against about 2,500 of the 4,000 signal events per state. These are per simulated event, not per cross section.
+
+![Υ peaks and Bethe-Heitler background, shapes](examples/signal-background/sb.9x130.png)
 
 ## As a Claude Code skill
 

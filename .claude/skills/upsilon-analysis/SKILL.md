@@ -1,6 +1,6 @@
 ---
 name: upsilon-analysis
-description: Example analysis workflow over RNTuple RECO files in a user test area on an XRootD door (default the exclusive Upsilon set, USER_TEST/upsilon-1M at JLab). It finds the files of a sample by words, analyses them in place (dilepton mass) with one of four readers (ROOT RDataFrame, uproot with awkward array, podio RNTupleReader, RDataFrame on podio via podio::CreateDataFrame), and reports the result as a plot and a markdown page. Use when someone asks to "analyse the upsilon files", "check the Upsilon peak in <sample>", which samples or files the area holds, how to read RNTuple files with uproot, podio or RDataFrame, or for a template of a find → analyse → report workflow on files outside Rucio. Needs eic-shell only; no Rucio, no credential.
+description: Example analysis workflow over RNTuple RECO files in a user test area on an XRootD door (default the exclusive Upsilon set, USER_TEST/upsilon-1M at JLab). It finds the files of a sample by words, analyses them in place (dilepton mass) with one of four readers (ROOT RDataFrame, uproot with awkward array, podio RNTupleReader, RDataFrame on podio via podio::CreateDataFrame), and reports the result as a plot and a markdown page. It can also put the Υ peaks on the DDVCS Bethe-Heitler e+e- background (USER_TEST/ddvcs-ee-bh-1M) and count signal and background per state. Use when someone asks to "analyse the upsilon files", "check the Upsilon peak in <sample>", the Υ signal over the Bethe-Heitler background, S/B or significance, which samples or files the area holds, how to read RNTuple files with uproot, podio or RDataFrame, or for a template of a find → analyse → report workflow on files outside Rucio. Needs eic-shell only; no Rucio, no credential.
 ---
 
 # Find, analyse and report: the Υ example
@@ -13,6 +13,7 @@ The scripts are in `scripts/` at the top of this repository; the README has the 
 | Analyse | `analyse_rdf.py`, `analyse_uproot.py`, `analyse_podio.py` or `analyse_podio_rdf.py` | `selection.json` | `result.<reader>.json` |
 | Report | `report.py` | a result | `<sample>.<reader>.mass.png`, `<sample>.<reader>.report.md` |
 | Compare | `compare_results.py` | several results | the readers side by side |
+| Signal and background | `signal_background.py` | Υ results, DDVCS results | Υ on the Bethe-Heitler continuum: `<out>.png`, `.md`, `.json` |
 
 ## Find
 
@@ -28,6 +29,20 @@ The search works on words, not meaning, so turning what the user said into words
 Words match anywhere in the name, ignoring case. A word starting with `-` excludes names containing it. A whole sample name (`exclusive-Upsilon1S`) selects only that sample. Run without `--select` first and read what matches. When the description leaves more than one sample, show the user the choices and ask; do not pick for them. Then use `--select selection.json`, with `--max-files N` for a quick look; the default is all files in the sample. The script lists any run that has no file.
 
 `--from-list lists/upsilon-1M.files.txt.gz` selects from the file list kept in the repository, not from the door. Use it when the door is slow or down, or for a quick answer about what the area holds. The list shows the area as it was when the list was made (the date is in its header and in the selection's `source`), so state that date when you answer from it. With the list, runs that have no file are not reported. `--write-list` refreshes the list; do this only when the user asks.
+
+## Background: DDVCS Bethe-Heitler e+e-
+
+When the user asks about background, S/B, significance, or "the Υ peak on the continuum", use the DDVCS Bethe-Heitler set: `find_files.py --area ddvcs` (or `--from-list lists/ddvcs-ee-bh-1M.files.txt.gz`). Pick the background of the signal's beam setting, both helicities:
+
+| Υ sample | Words for the background |
+|---|---|
+| `exclusive-UpsilonNS` | `9x130 hplus`, `9x130 hminus` |
+| `exclusive-UpsilonNS-hiacc` | `hiacc hplus`, `hiacc hminus` |
+| `exclusive-UpsilonNS-hidiv` | `hidiv hplus`, `hidiv hminus` |
+
+Analyse signal and background with the same reader script (the background needs no change: the reconstructed pair is the leading track of each charge in both). Then run `signal_background.py --signal <Υ results> --background <both helicity results> --xsec cross_sections.json --lumi <fb^-1>`. It refuses mixed beam settings.
+
+Cross sections are not in the files. `cross_sections.json` holds them by hand, in pb; while any of the samples given is `null`, the result is shapes only, with no S or B. Say so when reporting, and ask the user for the cross sections and luminosity rather than inventing them. Never fill the table with guessed numbers. With few background files, B has a large statistical error; the page gives the simulated background events in each window, so quote that number with B.
 
 ## Analyse: which reader
 

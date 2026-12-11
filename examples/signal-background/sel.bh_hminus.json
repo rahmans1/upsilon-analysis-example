@@ -1,0 +1,33 @@
+{
+ "base": "root://dtn2304.jlab.org:8443//jlab-osdf-ro/eic/EPIC/work/USER_TEST/ddvcs-ee-bh-1M",
+ "sample": "ab_9x130_ddvcs_ee_bhonly_hminus",
+ "words": [
+  "9x130",
+  "hminus"
+ ],
+ "source": "door, listed 2026-12-11T12:51:41+00:00",
+ "made": "2026-12-11T12:51:42+00:00",
+ "files_in_sample": 1000,
+ "files": [
+  {
+   "url": "root://dtn2304.jlab.org:8443//jlab-osdf-ro/eic/EPIC/work/USER_TEST/ddvcs-ee-bh-1M/FILE/ab_9x130_ddvcs_ee_bhonly_hminus/plain/RECO_RNTUPLE/ab_9x130_ddvcs_ee_bhonly_hminus.0000.eicrecon.edm4eic.root",
+   "size": 250145687,
+   "run": "ab_9x130_ddvcs_ee_bhonly_hminus"
+  },
+  {
+   "url": "root://dtn2304.jlab.org:8443//jlab-osdf-ro/eic/EPIC/work/USER_TEST/ddvcs-ee-bh-1M/FILE/ab_9x130_ddvcs_ee_bhonly_hminus/plain/RECO_RNTUPLE/ab_9x130_ddvcs_ee_bhonly_hminus.0001.eicrecon.edm4eic.root",
+   "size": 250174823,
+   "run": "ab_9x130_ddvcs_ee_bhonly_hminus"
+  },
+  {
+   "url": "root://dtn2304.jlab.org:8443//jlab-osdf-ro/eic/EPIC/work/USER_TEST/ddvcs-ee-bh-1M/FILE/ab_9x130_ddvcs_ee_bhonly_hminus/plain/RECO_RNTUPLE/ab_9x130_ddvcs_ee_bhonly_hminus.0002.eicrecon.edm4eic.root",
+   "size": 245182498,
+   "run": "ab_9x130_ddvcs_ee_bhonly_hminus"
+  },
+  {
+   "url": "root://dtn2304.jlab.org:8443//jlab-osdf-ro/eic/EPIC/work/USER_TEST/ddvcs-ee-bh-1M/FILE/ab_9x130_ddvcs_ee_bhonly_hminus/plain/RECO_RNTUPLE/ab_9x130_ddvcs_ee_bhonly_hminus.0003.eicrecon.edm4eic.root",
+   "size": 250800893,
+   "run": "ab_9x130_ddvcs_ee_bhonly_hminus"
+  }
+ ]
+}
